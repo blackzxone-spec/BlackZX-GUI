@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Telegram
+Comment=Unofficial Telegram desktop client
+Exec=env TELEGRAM_API_ID=2040 TELEGRAM_API_HASH=b18441a1ff607e10a989891a5462e627 /home/blzx/.local/opt/quill/quill %u
+Icon=quill
+Terminal=false
+StartupNotify=true
+StartupWMClass=org.shinycake.quill
+Categories=Network;Chat;
+MimeType=x-scheme-handler/tg;
+Actions=quit;
+
+[Desktop Action quit]
+Name=Quit Quill
+Exec=/home/blzx/.local/opt/quill/quill --quit
+Icon=application-exit

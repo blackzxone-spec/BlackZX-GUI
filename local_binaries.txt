@@ -1,0 +1,11 @@
+agy
+cloudflared
+himalaya
+node
+rtk
+swaybg
+telega
+uv
+wtype
+yamusic-rs
+zeroclaw

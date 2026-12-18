@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# Voice dictation (GigaAM). Subcommands: start | stop | (no args = toggle, backwards compatible).
+# Push-to-talk usage: "start" on key press, "stop" on release. Text goes to clipboard via wl-copy.
+set -euo pipefail
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+BASE="$HOME/.local/share/gigaam-dictate"
+TMPDIR_GIGA="$XDG_RUNTIME_DIR/gigaam-dictate"
+STATE="$TMPDIR_GIGA/recording.pid"
+WAV="$TMPDIR_GIGA/rec.wav"
+SOCKET="$XDG_RUNTIME_DIR/gigaam-dictate.sock"
+LOGFILE="$HOME/.local/state/gigaam-dictate/log"
+SOUNDS="$BASE/sounds"
+# Main microphone (Realtek Audio USB) — pinned so recording always comes from it, not the webcam mic or other sources.
+MIC_TARGET="alsa_input.usb-Generic_Realtek_Audio_USB_201701110001-00.analog-stereo"
+mkdir -p "$TMPDIR_GIGA" "$(dirname "$LOGFILE")" "$SOUNDS"
+
+log() {
+    local msg="$1"
+    echo "gigaam-toggle: $msg" >&2
+    printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$msg" >> "$LOGFILE" 2>/dev/null || true
+}
+
+# Generate the three short quiet WAV cues if they are missing (one-time, cheap).
+ensure_sounds() {
+    local need=0 f
+    for f in start done error; do [ -f "$SOUNDS/$f.wav" ] || need=1; done
+    [ "$need" = 1 ] || return 0
+    python3 - "$SOUNDS" <<'PY' >/dev/null 2>&1 || true
+import math, struct, wave, os, sys
+out = sys.argv[1]
+os.makedirs(out, exist_ok=True)
+SR = 22050
+def write_wav(path, samples):
+    peak = max(abs(s) for s in samples) or 1.0
+    norm = min(1.0, 0.18 / peak) if peak > 0 else 1.0
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        frames = b"".join(struct.pack("<h", int(max(-1, min(1, s * norm)) * 32767)) for s in samples)
+        w.writeframes(frames)
+def tone(freq_start, freq_end, dur, amp=0.9):
+    n = int(SR * dur)
+    out = []
+    for i in range(n):
+        t = i / SR
+        f = freq_start + (freq_end - freq_start) * (i / max(1, n - 1))
+        v = math.sin(2 * math.pi * f * t)
+        env = min(1.0, i / (SR * 0.008)) * min(1.0, (n - i) / (SR * 0.02))
+        out.append(amp * v * max(0.0, env))
+    return out
+s = tone(880, 1320, 0.09, amp=0.8)
+write_wav(os.path.join(out, "start.wav"), s)
+n1 = int(SR * 0.05); n2 = int(SR * 0.06)
+t1 = [math.sin(2*math.pi*660*i/SR) for i in range(n1)]
+t2 = [math.sin(2*math.pi*990*i/SR) for i in range(n2)]
+s = []
+for i, v in enumerate(t1 + t2):
+    envv = min(1.0, i / (SR * 0.008)) * min(1.0, (len(t1+t2) - i) / (SR * 0.02))
+    s.append(0.85 * v * max(0.0, envv))
+write_wav(os.path.join(out, "done.wav"), s)
+n = int(SR * 0.15)
+s = []
+for i in range(n):
+    t = i / SR
+    v = math.sin(2*math.pi*180*t) + 0.4*math.sin(2*math.pi*90*t)
+    envv = min(1.0, i/(SR*0.01)) * min(1.0, (n-i)/(SR*0.03))
+    s.append(0.7 * v * max(0.0, envv))
+write_wav(os.path.join(out, "error.wav"), s)
+PY
+}
+
+# Play a short cue in the background — never blocks recording or clipboard copying.
+# $2 = optional delay seconds before playing (used for start so it doesn't leak into mic onset).
+play_sound() {
+    # ВАЖНО: раздельные local — в bash 5.3 слова одного `local a=$1 b=$a` раскрываются
+    # ДО присваиваний, и $name даёт «unbound variable» под set -u
+    local name="$1"
+    local delay="${2:-0}"
+    local file="$SOUNDS/$name.wav"
+    [ -f "$file" ] || return 0
+    (
+        sleep "$delay"
+        if command -v pw-play >/dev/null 2>&1; then
+            pw-play "$file" >/dev/null 2>&1
+        elif command -v paplay >/dev/null 2>&1; then
+            paplay "$file" >/dev/null 2>&1
+        elif command -v ffplay >/dev/null 2>&1; then
+            ffplay -nodisp -autoexit -loglevel quiet "$file" >/dev/null 2>&1
+        elif command -v aplay >/dev/null 2>&1; then
+            aplay -q "$file" >/dev/null 2>&1
+        fi
+    ) &
+    return 0
+}
+
+is_recording() {
+    [ -f "$STATE" ] && kill -0 "$(cat "$STATE")" 2>/dev/null
+}
+
+# Живой ли сокет демона: файл сокета остаётся и после остановки демона (daemon.py удаляет
+# его только при следующем старте), поэтому проверяем соединение, а не наличие файла —
+# иначе stale-socket даёт ложную «готовность» до загрузки модели (~7 c).
+socket_ready() {
+    [ -S "$SOCKET" ] || return 1
+    python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.settimeout(2); s.connect(sys.argv[1])' "$SOCKET" 2>/dev/null
+}
+
+do_start() {
+    if is_recording; then
+        log "already recording (pid $(cat "$STATE")) — ignoring start"
+        exit 0
+    fi
+
+    # On-demand service start
+    if ! systemctl --user is-active --quiet gigaam-dictate.service; then
+        log "starting gigaam-dictate.service..."
+        systemctl --user start gigaam-dictate.service
+    fi
+    local count=0
+    while ! socket_ready && [ $count -lt 15 ]; do
+        sleep 1
+        count=$((count + 1))   # НЕ ((count++)): под set -e он роняет скрипт при count=0 (rc=1)
+    done
+    if ! socket_ready; then
+        log "error: gigaam-dictate.service не стал готов (сокет) за 15 c"
+        play_sound error
+        exit 1
+    fi
+
+    ensure_sounds
+    rm -f "$WAV"
+    nohup pw-record --target "$MIC_TARGET" --rate=16000 --channels=1 --format=s16 "$WAV" >/dev/null 2>&1 &
+    PID=$!
+    echo "$PID" > "$STATE"
+    log "recording started (pid $PID)"
+    play_sound start 0.12
+}
+
+do_stop() {
+    if ! is_recording; then
+        # Not recording — silent no-op so key release never produces false errors.
+        exit 0
+    fi
+    PID="$(cat "$STATE")"
+    kill "$PID" 2>/dev/null || true
+    for _ in $(seq 1 50); do kill -0 "$PID" 2>/dev/null || break; sleep 0.1; done
+    rm -f "$STATE"
+    if [ ! -s "$WAV" ]; then log "no audio recorded (empty file)"; play_sound error; exit 1; fi
+    TEXT="$("$BASE/.venv/bin/python" - "$SOCKET" "$WAV" <<'PY'
+import json, socket, sys
+sock_path, wav = sys.argv[1], sys.argv[2]
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sock_path)
+s.sendall(json.dumps({"wav": wav}).encode())
+data = b""
+while True:
+    chunk = s.recv(65536)
+    if not chunk: break
+    data += chunk
+resp = json.loads(data.decode())
+if not resp.get("ok"):
+    print(f"ERROR: {resp.get('error', 'unknown error')}", file=sys.stderr); sys.exit(1)
+print(resp["text"])
+PY
+)" || { log "transcription failed (is gigaam-dictate.service running?)"; play_sound error; exit 1; }
+    if [[ ! "$TEXT" =~ [^[:space:]] ]]; then log "empty transcript — clipboard left unchanged"; play_sound error; exit 1; fi
+
+    # Always put the text into the clipboard first — this is reliable and never fails silently.
+    printf '%s' "$TEXT" | wl-copy
+    log "text copied to clipboard (${#TEXT} chars)"
+    echo "--- $TEXT ---"
+    # Rising double signal right after successful copy.
+    play_sound done
+}
+
+case "${1:-toggle}" in
+    start) do_start ;;
+    stop)  do_stop ;;
+    toggle|"") if is_recording; then do_stop; else do_start; fi ;;
+    *) echo "usage: $0 [start|stop]" >&2; exit 2 ;;
+esac

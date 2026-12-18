@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Filee
+Exec="/home/blzx/Загрузки/Filee-2.3.0-linux-x64/Filee" --background
+Terminal=false
+X-GNOME-Autostart-enabled=true
+Hidden=true

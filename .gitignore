@@ -1,0 +1,30 @@
+# Логи, кэши, сокеты, временные файлы
+*.log
+*.tmp
+*.temp
+*.sock
+*.pid
+*.swp
+*~
+.tmp/
+.cache/
+
+# Секреты и ключи
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*token*
+*secret*
+credentials*
+
+# Бэкапы и мусор
+*.bak*
+__pycache__/
+node_modules/
+
+# Базы данных
+*.sqlite
+*.sqlite3
+*.db

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Brave на Intel iGPU (renderD128 / pci-0000:00:02.0).
+# NVIDIA GPU (RTX 5060 Ti) не используется: GL/VA-API/Vulkan — только Intel.
+# PipeWire/PulseAudio, камера, микрофон и WebRTC не затрагиваются.
+
+# Принудительно Intel: DRI_PRIME=0 (по умолчанию), запрет offload на NVIDIA
+export DRI_PRIME=0
+export __NV_PRIME_RENDER_OFFLOAD=0
+export __GLX_VENDOR_LIBRARY_NAME=mesa
+# VA-API (iHD) только Intel — никакого NVDEC/NV-COMPUTE
+export LIBVA_DRIVER_NAME=iHD
+export MESA_VK_DEVICE_SELECT=pci-0000:00:02.0
+export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json
+
+exec brave "$@"

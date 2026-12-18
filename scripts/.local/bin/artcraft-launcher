@@ -1,0 +1,9 @@
+#!/bin/sh
+# ArtCraft Launcher: AppImage (основной вариант) или распакованный squashfs-root.
+if [ -x "$HOME/systems/apps/ArtCraftLauncher/artcraft-launcher.AppImage" ]; then
+    exec "$HOME/systems/apps/ArtCraftLauncher/artcraft-launcher.AppImage" "$@"
+elif [ -x "$HOME/systems/apps/ArtCraftLauncher/squashfs-root/AppRun" ]; then
+    exec "$HOME/systems/apps/ArtCraftLauncher/squashfs-root/AppRun" "$@"
+fi
+echo "ArtCraft Launcher not found in ~/systems/apps/ArtCraftLauncher" >&2
+exit 1

@@ -1,0 +1,51 @@
+#!/bin/bash
+# start-ai_opencode — поднять сервер Basalt (127.0.0.1:8080), затем запустить opencode
+
+HOST="127.0.0.1"
+PORT="8080"
+URL="http://${HOST}:${PORT}/v1/models"
+START_SH="/home/blzx/ai/basalt/start.sh"
+LOG="/tmp/basalt.log"
+TIMEOUT=45
+
+server_up() {
+  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$URL")" = "200" ]
+}
+
+port_busy() {
+  ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${PORT}$"
+}
+
+if server_up; then
+  echo "Basalt уже работает (${URL} -> 200 OK), дубль не запускаю."
+else
+  if port_busy; then
+    echo "ВНИМАНИЕ: порт ${PORT} занят, но ${URL} не отвечает 200 — Basalt не запускаю, жду готовности..." >&2
+  else
+    echo "Basalt не запущен — стартую ${START_SH} в фоне (лог: ${LOG})..."
+    nohup setsid "$START_SH" >> "$LOG" 2>&1 < /dev/null &
+  fi
+
+  echo "Жду ${URL} (до ${TIMEOUT} с, веса грузятся ~17 с)..."
+  waited=0
+  until server_up; do
+    if [ "$waited" -ge "$TIMEOUT" ]; then
+      echo "ОШИБКА: Basalt не поднялся за ${TIMEOUT} с." >&2
+      if [ -f "$LOG" ]; then
+        echo "----- последние 20 строк ${LOG} -----" >&2
+        tail -n 20 "$LOG" >&2
+      else
+        echo "Лог ${LOG} не найден." >&2
+      fi
+      exit 1
+    fi
+    waited=$((waited + 1))
+    printf '  ... %2ds/%ds\r' "$waited" "$TIMEOUT"
+    sleep 1
+  done
+  printf '\nBasalt готов (ждал %ds).\n' "$waited"
+fi
+
+command -v opencode >/dev/null 2>&1 || export PATH="$HOME/.local/bin:$PATH"
+
+exec opencode "$@"

@@ -1,0 +1,439 @@
+#!/usr/bin/env bash
+# --- Три входа (ревизия 2026-12-18) ---
+#   start-ai (без аргументов) — проверка Basalt v0.8.0 Swift :8090 (ручной инстанс, НЕ перезапускается;
+#     подъём — start-ai1; контракт 31-05, правка 31-08);
+#   start-ai0 / `start-ai 0`  — Basalt v0.8.0 + стандартный пак Qwen4-35B-A3B-NVFP4 на :8080 (изолир. тест);
+#   start-ai1 / `start-ai 1`  — Basalt v0.8.0 + Swift-пак на :8090 (изолир. тест, ветка 2026-12-16, уточнена 2026-12-18).
+# Симлинки ~/.local/bin/start-ai0 и start-ai1 -> start-ai; ветка выбирается именем файла или аргументом.
+# Занятой порт или нехватка памяти — остановка с понятным сообщением; stop-ai НЕ вызывается молча
+# (нужно осознанное окно обслуживания).
+# Бэкап оригинала до ревизии: ~/backups/start-ai-three-entries-20261218/ (start-ai.orig, SHA256SUMS.txt, start-ai.diff).
+ARG="${1:-}"
+if [ -z "$ARG" ]; then
+  case "$(basename "$0")" in
+    start-ai0) ARG=0 ;;
+    start-ai1) ARG=1 ;;
+  esac
+fi
+
+# Хелперы объявлены до веток: ими пользуется и ветка 0 (сопутствующие сервисы),
+# и дефолтная ветка. Поведение дефолтной ветки и ветки 1 не меняется.
+set -u
+SC="systemctl --user"
+
+wait_http() { # url timeout_sec подпись
+  local url=$1 t=$2 name=$3 i=0
+  while (( i < t * 2 )); do
+    curl -sf -o /dev/null --max-time 2 "$url" && { echo "  [ok] $name"; return 0; }
+    (( i % 20 == 0 )) && echo "  ... жду $name ($url)"
+    sleep 0.5; ((i++))
+  done
+  echo "  [FAIL] $name не ответил за ${t}s: $url" >&2
+  return 1
+}
+
+ensure_up() { # unit timeout url подпись (url может быть пуст -> только is-active)
+  local unit=$1 t=$2 url=$3 name=$4
+  if $SC is-active -q "$unit"; then
+    echo "  [skip] $name уже работает"
+  else
+    echo "  [start] $name ($unit)"
+    $SC start "$unit" || { echo "  [FAIL] не удалось запустить $unit" >&2; return 1; }
+  fi
+  if [[ -n $url ]]; then wait_http "$url" "$t" "$name" || return 1; fi
+  return 0
+}
+
+if [ "$ARG" = "0" ]; then
+  # --- ВЕТКА 0: Basalt v0.8.0 + стандартный пак на :8080 (изолированный тест). ---
+  CFG="$HOME/ai/models/basalt-080-old-model-test.json"
+  MODEL="$HOME/ai/models/Qwen4-35B-A3B-NVFP4.basalt"
+  BIN="$HOME/ai/basalt-v0.8.0/bin/basalt"
+  SRC="$HOME/ai/basalt-v0.8.0"
+  LOG="$HOME/ai/models/basalt-080-v080-serve.log"
+  MODEL_SIZE=46176601478
+  WANT_RAM_GIB=28
+  WANT_VRAM_MIB=14336
+
+  echo "== start-ai 0: изолированный контур Basalt v0.8.0 + стандартный Qwen4-35B-A3B-NVFP4 (:8080) =="
+
+  # VRAM-конкуренция: живой Basalt :8090 (~15 GiB VRAM) + ветка 0 (~14.3 GiB) = OOM аллокатора.
+  # Отказ ДО аллокации; :8090 не трогаем (без автоостанова/рестарта).
+  if curl -sf -o /dev/null --max-time 2 http://127.0.0.1:8090/health 2>/dev/null; then
+    echo "  [FAIL] Basalt :8090 активен — ветка 0 (~14.3 GiB VRAM) конфликтует по VRAM;" >&2
+    echo "         остановите :8090 вручную (осознанное окно) и повторите start-ai0." >&2
+    exit 1
+  fi
+
+  # 0) Экземпляр уже запущен — просто показать состояние.
+  if pgrep -f "basalt serve --config .*basalt-080-old-model-test\.json" >/dev/null 2>&1; then
+    echo "  [skip] сервер уже запущен; /v1/models:"
+    curl -s --max-time 5 http://127.0.0.1:8080/v1/models | head -c 600; echo
+    exit 0
+  fi
+  # Порт 8080 занят (например, штатный 0.6.2) — остановиться. stop-ai молча НЕ вызываем.
+  if ss -ltnH 'sport = :8080' 2>/dev/null | grep -q .; then
+    echo "  [FAIL] порт 8080 занят — вероятно, работает штатный контур (0.6.2):" >&2
+    ss -ltnp 'sport = :8080' 2>/dev/null | tail -n +2 >&2 || true
+    echo "  [FAIL] эта ветка его НЕ останавливает молча. Откройте осознанное окно обслуживания:" >&2
+    echo "         stop-ai   (вручную, убедившись, кто ещё слушает :8080)   &&   start-ai0" >&2
+    exit 1
+  fi
+
+  # 1) Файлы контура.
+  [ -f "$CFG" ]   || { echo "  [FAIL] нет конфига: $CFG" >&2; exit 1; }
+  [ -x "$BIN" ]   || { echo "  [FAIL] нет бинарника: $BIN" >&2; exit 1; }
+  [ -f "$MODEL" ] || { echo "  [FAIL] нет модели: $MODEL" >&2; exit 1; }
+  sz=$(stat -c %s "$MODEL" 2>/dev/null || echo 0)
+  if [ "$sz" != "$MODEL_SIZE" ]; then
+    echo "  [FAIL] размер модели $sz != $MODEL_SIZE байт" >&2; exit 1
+  fi
+  ver=$("$BIN" --version 2>/dev/null | head -1)
+  if [ "$ver" != "v0.8.0" ]; then
+    echo "  [FAIL] $BIN — не v0.8.0 (получено: ${ver:-???})" >&2; exit 1
+  fi
+  "$BIN" config check "$CFG" || { echo "  [FAIL] config check не прошёл" >&2; exit 1; }
+
+  # 2) Память: те же жёсткие пороги, что и в ветке 1; при нехватке — остановка без вызова stop-ai.
+  ram_gib()   { awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo; }
+  vram_free() { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits -i 0 2>/dev/null | head -1 | tr -d ' '; }
+  mem_ok()    { local r v; r=$(ram_gib); v=$(vram_free); [ -n "$r" ] && [ -n "$v" ] && (( r >= WANT_RAM_GIB )) && (( v >= WANT_VRAM_MIB )); }
+  if ! mem_ok; then
+    echo "  [FAIL] не хватает памяти: RAM $(ram_gib)G (нужно >=${WANT_RAM_GIB}G), VRAM $(vram_free) MiB (нужно >=${WANT_VRAM_MIB} MiB)" >&2
+    echo "  [FAIL] нужно осознанное окно обслуживания: вручную освободите память (в т.ч. stop-ai, если :8080 держит штатный контур) и повторите." >&2
+    exit 1
+  fi
+
+  # 2b) Сопутствующие сервисы — порядок/порты/таймауты как в дефолтной ветке 0.6.2
+  #     (hyprpaper -> Clash Verge -> letta-embed :8082 -> letta :8283).
+  #     LLM поднимается отдельно на шаге 3 проверенной связкой v0.8.0.
+  if ! pgrep -x hyprpaper >/dev/null; then
+    echo "  [start] hyprpaper (on-demand, via hypr-workspace-wallpapers.sh)"
+    setsid "$HOME/.local/bin/hypr-workspace-wallpapers.sh" >/dev/null 2>&1 < /dev/null &
+  fi
+  if command -v clash-verge >/dev/null 2>&1; then
+    cv_ver=$(pacman -Q clash-verge-rev-bin 2>/dev/null | awk '{print $2}')
+    if pgrep -x clash-verge >/dev/null; then
+      echo "  [skip] Clash Verge Rev уже запущен (${cv_ver:-версия неизвестна})"
+    else
+      echo "  [start] Clash Verge Rev (${cv_ver:-версия неизвестна})"
+      setsid nohup clash-verge >/dev/null 2>&1 < /dev/null &
+    fi
+  else
+    echo "  [warn] clash-verge не найден в PATH — установить: yay -S clash-verge-rev-bin"
+  fi
+  ensure_up letta-embed.service 120 http://127.0.0.1:8082/health "nomic-embed :8082" || exit 1
+  ensure_up letta.service 60 http://127.0.0.1:8283/ "Letta :8283" || exit 1
+
+  # 3) Запуск одного экземпляра в фоне (serve работает из дерева исходников).
+  echo "  [start] cd $SRC && nohup $BIN serve --config $CFG --gpu 0 --port 8080  (лог: $LOG)"
+  ( cd "$SRC" && nohup "$BIN" serve --config "$CFG" --gpu 0 --port 8080 >>"$LOG" 2>&1 & echo $! > "$LOG.pid" )
+
+  # 4) Ожидание готовности (потолок 900 с; фактическая загрузка успешного прогона 2026-12-16 — ~21 с на пак 34 ГБ).
+  echo "  [wait] жду /v1/models на :8080 (до 900s)..."
+  for i in $(seq 1 900); do
+    if curl -sf -o /dev/null --max-time 2 http://127.0.0.1:8080/v1/models; then
+      echo "  [ok] сервер отвечает; проверка: curl -s http://127.0.0.1:8080/v1/models"
+      curl -s --max-time 5 http://127.0.0.1:8080/v1/models | head -c 600; echo
+      echo "  [profile] Pi/mu/OpenCode: endpoint http://127.0.0.1:8080/v1, алиас модели qwen4-35b-a3b-nvfp4 (из $CFG)."
+      echo "            smoke: curl -s http://127.0.0.1:8080/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen4-35b-a3b-nvfp4\",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}],\"max_tokens\":32}'"
+      # Сопутствующие сервисы после LLM — порядок как в дефолтной ветке: zeroclaw -> tg-poll.
+      ensure_up zeroclaw.service 0 "" "ZeroClaw daemon" || exit 1
+      if [[ -x "$HOME/.local/bin/tg-bot-guard" ]]; then
+        "$HOME/.local/bin/tg-bot-guard" ensure || true
+      else
+        ensure_up tg-poll.service 0 "" "tg-poll" || true
+      fi
+      echo "== done (тестовый контур :8080, v0.8.0) =="
+      exit 0
+    fi
+    pid=$(cat "$LOG.pid" 2>/dev/null || echo 0)
+    if [ "$pid" != "0" ] && ! kill -0 "$pid" 2>/dev/null; then
+      echo "  [FAIL] процесс сервера умер; последние строки лога $LOG:" >&2
+      tail -20 "$LOG" >&2
+      exit 1
+    fi
+    (( i % 30 == 0 )) && echo "  ... жду ($i s), лог: $LOG"
+    sleep 1
+  done
+  echo "  [FAIL] сервер не ответил за 900s; см. лог: $LOG" >&2
+  tail -20 "$LOG" >&2
+  exit 1
+fi
+# --- ВЕТКА 0: конец ---
+
+if [ "$ARG" = "1" ]; then
+  # 2026-12-18: уточнение ветки — compat-конфиг (max-context 32768, доказанный предел) и свой лог.
+  CFG="$HOME/ai/models/Swift-Qwen4-A3B-Basalt/basalt-8090-262k.json"
+  MODEL="$HOME/ai/models/Swift-Qwen4-A3B-Basalt/Swift-Qwen4-35B-A3B-NVFP4.basalt"
+  BIN="$HOME/ai/basalt-v0.8.0/bin/basalt"
+  SRC="$HOME/ai/basalt-v0.8.0"
+  LOG="$HOME/ai/models/Swift-Qwen4-A3B-Basalt/basalt-8090-262k.log"
+  MODEL_SIZE=34384266875
+  WANT_RAM_GIB=28
+  WANT_VRAM_MIB=14336
+
+  echo "== start-ai 1: изолированный контур Basalt v0.8.0 + Swift (:8090) =="
+
+  # 0) Экземпляр уже запущен — просто показать состояние.
+  if pgrep -f "basalt serve --config .*basalt-8090-262k\.json" >/dev/null 2>&1; then
+    echo "  [skip] тестовый сервер уже запущен; /v1/models:"
+    curl -s --max-time 5 http://127.0.0.1:8090/v1/models | head -c 600; echo
+    exit 0
+  fi
+  # Порт 8090 должен быть свободен (иначе его держит кто-то другой).
+  if ss -ltnH 'sport = :8090' 2>/dev/null | grep -q .; then
+    echo "  [FAIL] порт 8090 занят чужим процессом (наш тест-сервер не найден)" >&2
+    exit 1
+  fi
+
+  # 1) Файлы контура.
+  [ -f "$CFG" ]   || { echo "  [FAIL] нет конфига: $CFG" >&2; exit 1; }
+  [ -x "$BIN" ]   || { echo "  [FAIL] нет бинарника: $BIN" >&2; exit 1; }
+  [ -f "$MODEL" ] || { echo "  [FAIL] нет модели: $MODEL" >&2; exit 1; }
+  if [ -e "$MODEL.aria2" ]; then
+    echo "  [FAIL] остаток .aria2 ($MODEL.aria2) — загрузка модели не завершена" >&2; exit 1
+  fi
+  sz=$(stat -c %s "$MODEL" 2>/dev/null || echo 0)
+  if [ "$sz" != "$MODEL_SIZE" ]; then
+    echo "  [FAIL] размер модели $sz != $MODEL_SIZE байт" >&2; exit 1
+  fi
+  ver=$("$BIN" --version 2>/dev/null | head -1)
+  if [ "$ver" != "v0.8.0" ]; then
+    echo "  [FAIL] $BIN — не v0.8.0 (получено: ${ver:-???})" >&2; exit 1
+  fi
+  # Штатная проверка конфига v0.8.0 (read-only; serve сам прогоняет doctor перед стартом).
+  "$BIN" config check "$CFG" || { echo "  [FAIL] config check не прошёл" >&2; exit 1; }
+
+  # 2) Память: нужно >= ${WANT_RAM_GIB}G свободной RAM и >= ${WANT_VRAM_MIB} MiB свободной VRAM.
+  ram_gib()     { awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo; }
+  vram_free()   { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits -i 0 2>/dev/null | head -1 | tr -d ' '; }
+  mem_ok()      { local r v; r=$(ram_gib); v=$(vram_free); [ -n "$r" ] && [ -n "$v" ] && (( r >= WANT_RAM_GIB )) && (( v >= WANT_VRAM_MIB )); }
+
+  if ! mem_ok; then
+    # 2026-12-18: тихий вызов stop-ai убран — при нехватке памяти нужно осознанное окно обслуживания.
+    echo "  [FAIL] не хватает памяти: RAM $(ram_gib)G (нужно >=${WANT_RAM_GIB}G), VRAM $(vram_free) MiB (нужно >=${WANT_VRAM_MIB} MiB)" >&2
+    echo "  [FAIL] эта ветка НЕ вызывает stop-ai молча. Откройте осознанное окно обслуживания:" >&2
+    echo "         stop-ai   (вручную)   &&   start-ai1" >&2
+    exit 1
+  fi
+
+  # 3) Запуск одного экземпляра в фоне (serve работает из дерева исходников).
+  echo "  [start] cd $SRC && nohup $BIN serve --config $CFG --gpu 0 --port 8090  (лог: $LOG)"
+  ( cd "$SRC" && nohup "$BIN" serve --config "$CFG" --gpu 0 --port 8090 >>"$LOG" 2>&1 & echo $! > "$LOG.pid" )
+
+  # 4) Ожидание готовности (потолок 900 с; фактическая загрузка успешного прогона 2026-12-16 — ~21 с на пак 34 ГБ).
+  #    Ждём не просто ответ :8090, а status.value == "loaded" модели; прогресс — в одной строке.
+  echo "  [wait] жду /v1/models на :8090 до status.value == loaded (до 900s)..."
+  for i in $(seq 1 900); do
+    if curl -sf -o /dev/null --max-time 2 http://127.0.0.1:8090/v1/models; then
+      st=$(curl -s --max-time 3 http://127.0.0.1:8090/v1/models | jq -r '.data[0].status.value // "unknown"' 2>/dev/null)
+      if [ "$st" = "loaded" ]; then
+        printf '\r  [load] %s (%ss)%80s\n' "$st" "$i" ""
+        echo "  Loaded 100% — можно запускать агента: pi-swift"
+        echo "  [profile] ~/.pi/agent/models.json: provider basalt-swift, baseUrl http://127.0.0.1:8090/v1,"
+        echo "            model id swift-qwen4-8090-compat (contextWindow 32768; алиас из $CFG)."
+        echo "            smoke: curl -s http://127.0.0.1:8090/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"swift-qwen4-8090-compat\",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}],\"max_tokens\":32}'"
+        echo "            note: mu/OpenCode профили :8090 НЕ настроены — только pi (models.json)."
+        echo "== done (тестовый контур :8090, v0.8.0 + Swift) =="
+        exit 0
+      fi
+      printf '\r  [load] %s (%ss)...' "${st:-unknown}" "$i"
+    fi
+    pid=$(cat "$LOG.pid" 2>/dev/null || echo 0)
+    if [ "$pid" != "0" ] && ! kill -0 "$pid" 2>/dev/null; then
+      printf '\n' >&2
+      echo "  [FAIL] процесс сервера умер; последние строки лога $LOG:" >&2
+      tail -20 "$LOG" >&2
+      exit 1
+    fi
+    sleep 1
+  done
+  printf '\n'
+  echo "  [FAIL] сервер не ответил / модель не загружена за 900s; см. лог: $LOG" >&2
+  tail -20 "$LOG" >&2
+  exit 1
+fi
+# --- ВЕТКА 1: конец ---
+
+# start-ai — ручной подъём ИИ-контура (юниты отключены от автозагрузки).
+# Порядок: letta-embed(:8082) -> letta(:8283) -> basalt(:8090 — проверка готовности, без перезапуска)
+# -> zeroclaw -> tg-poll (через tg-bot-guard ensure).
+# Docker: НЕ поднимает (автозапуск отключён; Pi-контейнер СВП: docker-гард в svp-run.sh / вручную sudo systemctl start docker).
+# On-demand (НЕ поднимает): TwIL-8B(:8081), llm-wiki-watcher, ai-gateway(:4000), gigaam-dictate (gigaam-ondemand).
+# Этап 25-7: tg-bot-guard для бота, проверка готовности песочниц/раннеров СВП, итоговая сводка стека.
+# Этап 30-6: GUI Clash Verge Rev (pgrep-защита от дублей, версия informational); статус docker.service
+# (без автовызова sudo — только подсказка); статус хостовых расширений/настроек Pi (информационно, warn при дрейфе).
+# Живые сервисы не перезапускает: ensure_up пропускает active, tg-bot-guard ensure — no-op при активном боте.
+echo "== start-ai =="
+# Обои (hyprpaper + скрипт по воркспейсам): перенесены из автозапуска Hyprland в on-demand (~197 МБ).
+# Скрипт сам поднимает hyprpaper (с pgrep-защитой от двойного запуска) и слушает socket2 для смены обоев.
+if ! pgrep -x hyprpaper >/dev/null; then
+  echo "  [start] hyprpaper (on-demand, via hypr-workspace-wallpapers.sh)"
+  setsid "$HOME/.local/bin/hypr-workspace-wallpapers.sh" >/dev/null 2>&1 < /dev/null &
+fi
+# --- БЛОК 30-6: Clash Verge Rev (GUI on-demand; ядро — системный clash-verge-service, не трогаем) ---
+# GUI не в автозапуске сессии: если не запущен — поднимаем; дубли исключены pgrep -x clash-verge
+# (имя clash-verge-service не совпадает с -x). Ядро/VPN/подписки не перезапускаются и не читаются.
+if command -v clash-verge >/dev/null 2>&1; then
+  cv_ver=$(pacman -Q clash-verge-rev-bin 2>/dev/null | awk '{print $2}')
+  if pgrep -x clash-verge >/dev/null; then
+    echo "  [skip] Clash Verge Rev уже запущен (${cv_ver:-версия неизвестна})"
+  else
+    echo "  [start] Clash Verge Rev (${cv_ver:-версия неизвестна})"
+    setsid nohup clash-verge >/dev/null 2>&1 < /dev/null &
+  fi
+else
+  echo "  [warn] clash-verge не найден в PATH — установить: yay -S clash-verge-rev-bin"
+fi
+# --- БЛОК 30-6: конец ---
+ensure_up letta-embed.service 120 http://127.0.0.1:8082/health "nomic-embed :8082" || exit 1
+ensure_up letta.service 60 http://127.0.0.1:8283/ "Letta :8283" || exit 1
+# Basalt v0.8.0 Swift-Qwen4 262k (:8090) — основная сила (контракт 31-05): ручной инстанс, юнита нет.
+# Дефолтная ветка :8090 НЕ перезапускает — только проверяет готовность; подъём — start-ai1.
+# Легаси-юнит basalt.service (контур 0.6.2, :8080) дефолтная ветка больше не запускает.
+if curl -sf -o /dev/null --max-time 3 http://127.0.0.1:8090/v1/models; then
+  echo "  [skip] Basalt v0.8.0 Swift :8090 уже работает"
+else
+  echo "  [FAIL] Basalt :8090 не отвечает — подними: start-ai1 (дефолтная ветка :8090 НЕ перезапускает)" >&2
+  exit 1
+fi
+ensure_up zeroclaw.service 0 "" "ZeroClaw daemon" || exit 1
+# Telegram-бот (этап 25-6): tg-bot-guard ensure — no-op при активном, бережный запуск через
+# systemctl при остановленном (дубли исключены юнитом и poller.lock самого бота). Fallback — ensure_up.
+if [[ -x "$HOME/.local/bin/tg-bot-guard" ]]; then
+  "$HOME/.local/bin/tg-bot-guard" ensure || true
+else
+  ensure_up tg-poll.service 0 "" "tg-poll" || true
+fi
+
+echo
+echo "== Статус портов =="
+ss -tlnp 2>/dev/null | grep -E ':(8090|8082|8283)\b' || echo "  (порты не слушаются!)"
+echo
+echo "== RAM =="
+free -h | head -2
+echo
+for u in basalt letta letta-embed zeroclaw tg-poll; do
+  printf '  %-14s %s\n' "$u" "$($SC is-active $u.service 2>/dev/null)"
+done
+
+# Готовность песочниц/раннеров СВП (этап 25-7; этап 29-1: docker-only — bwrap/auto/off УДАЛЕНЫ
+# из контура; готовность раннеров обеспечивается через svp-check.sh ниже).
+SVP_DIR="${SVP_DIR:-$HOME/Проекты/svp}"
+echo
+echo "== Песочницы/раннеры СВП (информационно; docker-only) =="
+# --- БЛОК 30-6: статус docker.service (без автовызова sudo; fail-closed раннеров — в svp-check) ---
+if ! systemctl is-active -q docker 2>/dev/null; then
+  echo "  [warn] docker.service не запущен (автозапуск отключён) — подними вручную: sudo systemctl start docker"
+fi
+dmode=""
+if docker info >/dev/null 2>&1; then
+  dmode="direct"
+elif printf 'echo __svp_ok__\n' | newgrp docker 2>/dev/null | grep -q __svp_ok__; then
+  dmode="bridge (newgrp docker)"
+fi
+if [[ -n $dmode ]]; then
+  echo "  [ok] Docker-демон доступен, доступ: $dmode"
+  img_probe() { # образ -> yes/no (direct или мост newgrp)
+    if [[ $dmode == direct ]]; then
+      docker image inspect "$1" >/dev/null 2>&1 && echo yes || echo no
+    else
+      if printf 'docker image inspect %q >/dev/null 2>&1 && echo yes || echo no\n' "$1" | newgrp docker 2>/dev/null | grep -q '^yes$'; then echo yes; else echo no; fi
+    fi
+  }
+  for img in svp-go-runner:local svp-pi-runner:local; do
+    if [[ $(img_probe "$img") == yes ]]; then
+      echo "  [ok] $img на месте"
+    else
+      echo "  [warn] $img не собран (сборка: docs/svp/24-1-docker-image.md, docs/svp/25-3-pi-docker-image.md)"
+    fi
+  done
+  if [[ -f "$SVP_DIR/scripts/svp/settings-pi-runner.json" ]]; then
+    echo "  [ok] settings-pi-runner.json на месте"
+  else
+    echo "  [warn] settings-pi-runner.json отсутствует — pi-контейнерный рантайм не запустится"
+  fi
+  # этап 28-3: pi-расширения, запечённые в образ (ИНФОРМАЦИОННО; автопересборки при запуске НЕТ)
+  if [[ -f "$SVP_DIR/scripts/svp/pi-ext/stale-read-guard.ts" && -f "$SVP_DIR/scripts/svp/pi-ext/code-outline.ts" ]]; then
+    echo "  [ok] pi-ext (stale-read-guard, code-outline) в репозитории — запечены в svp-pi-runner:local (/opt/pi-ext)"
+    for f in stale-read-guard.ts code-outline.ts; do
+      host_ext="$HOME/.pi/agent/extensions/$f"
+      if [[ -f $host_ext ]] && ! cmp -s "$SVP_DIR/scripts/svp/pi-ext/$f" "$host_ext"; then
+        echo "  [warn] pi-ext/$f отличается от хостового ~/.pi/agent/extensions/ — синхронизировать канон + пересобрать образ"
+      fi
+    done
+  else
+    echo "  [warn] pi-ext в репозитории отсутствует — контейнерный pi останется без расширений (этап 28-2)"
+  fi
+else
+  echo "  [warn] Docker недоступен в этой сессии (нужен перелогин в группу docker) — раннеры СВП недоступны (docker-only, fail-closed, этап 29-1)"
+fi
+
+# --- БЛОК 30-6: хостовые расширения/настройки Pi (информационно; warn при дрейфе, без пересборок) ---
+echo
+echo "== Pi: хостовые расширения и настройки (информационно; этап 30-6) =="
+pi_dir="$HOME/.pi/agent"
+for f in extensions/stale-read-guard.ts extensions/code-outline.ts prompts/btw.md; do
+  if [[ -f "$pi_dir/$f" ]]; then echo "  [ok] $f"; else echo "  [warn] $f отсутствует"; fi
+done
+# read-only роли scout/reviewer (контракт 30-1 §2.1): в tools не должно быть bash/write/edit
+for a in scout reviewer; do
+  t=$(grep -m1 '^tools:' "$pi_dir/agents/$a.md" 2>/dev/null || true)
+  if [[ -z $t ]]; then
+    echo "  [warn] $a: frontmatter tools не найден"
+  elif printf '%s' "$t" | grep -qE '(bash|write|edit)'; then
+    echo "  [warn] $a: инструменты НЕ read-only ($t) — см. контракт 30-1 §2.1"
+  else
+    echo "  [ok] $a: read-only (${t#tools: })"
+  fi
+done
+# таблица маршрутизации по сложности в AGENTS.md (контракт 30-1 §2.3, append-only)
+if grep -q 'Маршрутизация по сложности' "$pi_dir/AGENTS.md" 2>/dev/null; then
+  echo "  [ok] AGENTS.md: таблица маршрутизации по сложности на месте"
+else
+  echo "  [warn] AGENTS.md: таблица маршрутизации (этап 30-4) отсутствует — дрейф контракта 30-1"
+fi
+# --- БЛОК 30-6: конец ---
+echo "  note: gigaam-dictate и TwIL-8B(:8081) start-ai НЕ поднимает (on-demand: gigaam-ondemand / вручную)"
+
+# Контур СВП (~/Проекты/svp) — проверка готовности и шпаргалка входа (микрошаг 13/14).
+# Строгий read-only: ничего не запускает/не перезапускает (у СВП нет постоянных демонов,
+# дублирование процессов исключено конструктивно); TwIL-8B(:8081) НЕ поднимает (on-demand).
+svp_rc=0
+if [[ -x "$SVP_DIR/scripts/svp/svp-check.sh" ]]; then
+  echo
+  if "$SVP_DIR/scripts/svp/svp-check.sh"; then svp_rc=0; else svp_rc=$?; fi
+  (( svp_rc == 0 )) || echo "  [warn] контур СВП: есть замечания (rc=$svp_rc) — см. вывод выше"
+else
+  echo "  [skip] $SVP_DIR/scripts/svp/svp-check.sh не найден — проверка СВП пропущена"
+  svp_rc=-1
+fi
+
+echo
+echo "== Сводка стека (этап 25-7) =="
+for entry in "basalt:8090:/health" "letta-embed:8082:/health" "letta:8283:/"; do
+  u=${entry%%:*}; rest=${entry#*:}; port=${rest%%:*}; path=${rest#*:}
+  st=$($SC is-active "$u.service" 2>/dev/null || echo '?')
+  if curl -sf -o /dev/null --max-time 2 "http://127.0.0.1:$port$path"; then hp="http ok"; else hp="нет ответа"; fi
+  printf '  %-13s :%-5s unit=%-8s %s\n' "$u" "$port" "$st" "$hp"
+done
+if $SC is-active -q tg-poll.service; then
+  # Этап 31-04: дубли (pgrep -f, не -x: имя процесса python3) и привязка бота к Basalt :8090.
+  tg_n=$(pgrep -cf 'python3 .*tg_poll\.py' 2>/dev/null || echo 0)
+  tg_port=$(grep -o '127\.0\.0\.1:80[0-9][0-9]' "$HOME/.local/share/tg-poll/tg_poll.py" 2>/dev/null | head -1)
+  echo "  tg-poll       : active ($tg_n процесс[ов]; бот -> ${tg_port:-?}; дубли отсекает poller.lock; подробности: tg-bot-guard status)"
+  (( tg_n == 1 )) || echo "  [WARN] tg-poll: процессов $tg_n ≠ 1 — проверь tg-bot-guard status" >&2
+else
+  echo "  tg-poll       : остановлен (подъём: tg-bot-guard ensure или start-ai)"
+fi
+if (( svp_rc == 0 )); then
+  echo "  СВП: готов (svp-check rc=0)"
+elif (( svp_rc == -1 )); then
+  echo "  СВП: проверка пропущена (svp-check.sh не найден)"
+else
+  echo "  СВП: есть замечания (svp-check rc=$svp_rc) — см. вывод выше"
+fi
+echo "  On-demand, не поднимается: TwIL-8B(:8081), gigaam-dictate (gigaam-ondemand), llm-wiki-watcher, ai-gateway(:4000)"
+
+echo "== done =="

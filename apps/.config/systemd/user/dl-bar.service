@@ -1,0 +1,9 @@
+[Unit]
+Description=Download Progress Bar Daemon
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/blzx/.local/bin/dl-bar-daemon.py
+Environment=WAYLAND_DISPLAY=wayland-1
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Restart=no

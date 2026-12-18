@@ -1,0 +1,50 @@
+{
+  "cancellation_policy": "caller_interrupt_may_leave_remote_work_running",
+  "events": [
+    {
+      "at": 1796489591.9754953,
+      "seq": 1,
+      "state": "running"
+    },
+    {
+      "at": 1796489598.9080188,
+      "seq": 2,
+      "state": "succeeded"
+    }
+  ],
+  "finished_at": 1796489598.9080188,
+  "intent": {
+    "allow_source_migration": true,
+    "allow_source_switch": false,
+    "expected_instance_id": null,
+    "expected_owner_id": null,
+    "expected_profile_revision": "46b0e4854760b633",
+    "expected_source_sha256": "2c8abcacea002436b5190bd07e862a11298223ac7a0f5ac06292a54c2484136f",
+    "startup_wait_s": 600.0,
+    "wait_s": 600.0
+  },
+  "kind": "runtime.restart",
+  "operation_id": "78ffb61ab88e4f2f8f03e69d6e4258b2",
+  "origin": "direct",
+  "owner_pid": 89451,
+  "profile": "launch-balanced-128k",
+  "profile_revision": "46b0e4854760b633",
+  "result": {
+    "error": null,
+    "exit_code": null,
+    "instance_id": "98771c40f87342dbb7747f611b6d1d1a",
+    "launch_attested": true,
+    "ok": true,
+    "previous_instance_id": "6b54dba902fa4e2abb2f205f3787e63c",
+    "restarted": true,
+    "rollback_snapshot_cleanup_pending": false,
+    "rollback_source_config": null,
+    "rolled_back": null,
+    "source_migrated": true,
+    "source_switched": false,
+    "state": "ready"
+  },
+  "schema_version": 2,
+  "started_at": 1796489591.9754953,
+  "state": "succeeded"
+}

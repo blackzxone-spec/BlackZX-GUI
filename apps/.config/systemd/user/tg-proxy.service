@@ -1,0 +1,14 @@
+[Unit]
+Description=TG SOCKS5 proxy for nc110: -R tunnel 127.0.0.1:1080 on nc110 -> clash mixed port 127.0.0.1:7897 on this desktop
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -N -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -R 127.0.0.1:1080:127.0.0.1:7897 blackzx2@192.168.1.41
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

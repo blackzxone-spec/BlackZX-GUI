@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch Download Directories for dl-bar
+
+[Path]
+PathChanged=/home/blzx/Downloads
+PathChanged=/home/blzx/Загрузки
+PathChanged=/home/blzx/ai/basalt/models
+PathChanged=/home/blzx/ai/strata/models
+
+[Install]
+WantedBy=default.target

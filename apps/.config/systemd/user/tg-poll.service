@@ -1,0 +1,21 @@
+[Unit]
+Description=Telegram poller for @san_pi_bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/blzx/.local/share/tg-poll/tg_poll.py
+Restart=always
+RestartSec=5
+# pi timeout = 900s: дефолтные 90s убивали идущий pi-ран при штатном restart/stop
+TimeoutStopSec=920
+StandardOutput=append:/home/blzx/.local/share/tg-poll/stdout.log
+StandardError=append:/home/blzx/.local/share/tg-poll/stderr.log
+Environment=PATH=/home/blzx/.local/bin:/home/blzx/.npm-global/bin:/home/blzx/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+# Явно базовый Pi: конфиг ~/.pi/agent/, без судьи mu (~/.mu/agent)
+Environment=PI_CODING_AGENT_DIR=/home/blzx/.pi/agent
+Environment=MU_CODING_AGENT_DIR=/home/blzx/.pi/agent
+
+[Install]
+WantedBy=default.target

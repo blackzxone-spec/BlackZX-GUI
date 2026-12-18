@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Яндекс Музыка
+GenericName=Music Player
+Comment=Консольный клиент Яндекс.Музыки (yamusic-rs)
+Exec=/home/blzx/.local/bin/yamusic-rs
+Icon=multimedia-player
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=yandex;music;yamusic;яндекс;музыка;

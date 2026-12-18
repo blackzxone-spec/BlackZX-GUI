@@ -1,0 +1,40 @@
+%YAML 1.3
+---
+- Key:
+  - Mouse Gesture Button
+  - pressed
+- Execute:
+  - sh
+  - -c
+  - pkill -x fuzzel || /usr/bin/fuzzel
+---
+- Test:
+  - thumb_wheel_up
+  - 20
+- Execute:
+  - /usr/bin/hyprctl
+  - eval
+  - hl.dispatch(hl.dsp.focus({ workspace = "+1" }))
+---
+- Test:
+  - thumb_wheel_down
+  - 20
+- Execute:
+  - /usr/bin/hyprctl
+  - eval
+  - hl.dispatch(hl.dsp.focus({ workspace = "-1" }))
+---
+- Key:
+  - Middle Button
+  - pressed
+- Execute:
+  - /usr/bin/hyprctl
+  - eval
+  - hl.dispatch(hl.dsp.window.close())
+---
+- Key:
+  - Forward Button
+  - pressed
+- Execute:
+  - /home/blzx/.local/bin/wtype
+  - bash

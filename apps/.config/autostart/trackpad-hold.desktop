@@ -1,0 +1,7 @@
+# [Desktop Entry]
+# Type=Application
+# Name=Trackpad Long Press Daemon
+# Comment=Долгое удержание одного пальца на Function Trackpad → copy/paste
+# Exec=python3 %h/.config/hypr/trackpad_hold.py
+# X-GNOME-Autostart-enabled=true
+# NoDisplay=true

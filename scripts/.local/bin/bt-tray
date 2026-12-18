@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# bt-tray — ручной запуск Bluetooth-tray (blueman выключен из автозагрузки: Hidden=true).
+# Использование: bt-tray  (повторный запуск идемпотентен)
+if ! pgrep -x blueman-applet >/dev/null; then
+  nohup /usr/bin/blueman-applet >/dev/null 2>&1 &
+fi
+if ! pgrep -x blueman-tray >/dev/null; then
+  nohup /usr/bin/blueman-tray >/dev/null 2>&1 &
+fi
+sleep 1
+if pgrep -x blueman-applet >/dev/null && pgrep -x blueman-tray >/dev/null; then
+  echo "[ok] blueman tray запущен (applet+tray)"
+else
+  echo "[warn] не удалось запустить: $(pgrep -af blueman | head -2)" >&2
+  exit 1
+fi

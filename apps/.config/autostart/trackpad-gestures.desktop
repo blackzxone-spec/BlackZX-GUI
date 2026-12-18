@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Trackpad Gesture Daemon
+Comment=Единственный обработчик трёх типов жестов трекпада (3 пальца — обмен окна; 2 пальца L/R — переключение воркспейсов текущего монитора; долгое удержание 1 пальца — copy/paste)
+Exec=python3 %h/.config/hypr/trackpad_gestures.py
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+Hidden=true

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# notify-pi — push-уведомления на телефон через ntfy.sh (публичный брокер).
+# Fire-and-forget: всегда exit 0; при сбое сети — только предупреждение в stderr.
+# Использование: notify-pi [-p <prio>] [-t <tags>] сообщение...
+#   prio: 1..5 | minimum|low|default|high|urgent (по умолчанию default)
+set -u
+TOPIC="pi-sanches-cb751321b6a9ef3b"   # секретный топик публичного брокера; в теле — только статус и путь, без секретов
+
+PRIO="default"
+TAGS=""
+while getopts ":p:t:" opt; do
+  case "$opt" in
+    p) PRIO="$OPTARG" ;;
+    t) TAGS="$OPTARG" ;;
+    :) echo "notify-pi: опция -$OPTARG требует аргумент" >&2 ;;
+    *) ;;
+  esac
+done
+shift $((OPTIND - 1))
+MSG="$*"
+if [ -z "$MSG" ]; then
+  echo "usage: notify-pi [-p prio] [-t tags] сообщение" >&2
+  exit 0
+fi
+
+HDRS=(-H "Title: pi" -H "Priority: $PRIO")
+if [ -n "$TAGS" ]; then HDRS+=(-H "Tags: $TAGS"); fi
+
+curl -sf -m 5 "${HDRS[@]}" -d "$MSG" "https://ntfy.sh/$TOPIC" >/dev/null 2>&1 || \
+  echo "notify-pi: отправка не удалась (сеть/ntfy) — проигнорировано" >&2
+exit 0

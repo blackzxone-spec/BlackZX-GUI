@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# pi-qwen4 — запуск Pi через локальный Basalt (127.0.0.1:8080, qwen4-35b-a3b-nvfp4).
+# Если Basalt уже работает — не дублируем; если нет — поднимаем через
+# /home/blzx/ai/basalt/start.sh (штатный скрипт, сам падает при занятом порте).
+set -u
+
+HOST="127.0.0.1"
+PORT="8080"
+URL="http://${HOST}:${PORT}/v1/models"
+START_SH="/home/blzx/ai/basalt/start.sh"
+LOG="/tmp/basalt.log"
+TIMEOUT=120
+
+server_up() {
+  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$URL")" = "200" ]
+}
+
+if server_up; then
+  echo "Basalt уже работает (${URL} -> 200 OK), дубль не запускаю."
+else
+  echo "Basalt не запущен — стартую ${START_SH} в фоне (лог: ${LOG})..."
+  nohup setsid "$START_SH" >> "$LOG" 2>&1 < /dev/null &
+  echo "Жду ${URL} (до ${TIMEOUT} с)..."
+  waited=0
+  until server_up; do
+    if [ "$waited" -ge "$TIMEOUT" ]; then
+      echo "ОШИБКА: Basalt не поднялся за ${TIMEOUT} с." >&2
+      if [ -f "$LOG" ]; then
+        echo "----- последние 20 строк ${LOG} -----:" >&2
+        tail -n 20 "$LOG" >&2
+      fi
+      exit 1
+    fi
+    waited=$((waited + 1))
+    printf '  ... %3ds/%ds\r' "$waited" "$TIMEOUT"
+    sleep 1
+  done
+  printf '\nBasalt готов (ждал %ds).\n' "$waited"
+fi
+
+exec pi --provider basalt --model qwen4-35b-a3b-nvfp4 "$@"

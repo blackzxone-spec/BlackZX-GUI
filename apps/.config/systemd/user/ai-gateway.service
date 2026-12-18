@@ -1,0 +1,17 @@
+[Unit]
+Description=LiteLLM AI Gateway (OpenAI-compatible) on 127.0.0.1:4000
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/ai-gateway
+EnvironmentFile=%h/ai-gateway/.env
+ExecStart=%h/ai-gateway/.venv/bin/litellm --config %h/ai-gateway/config.yaml --host 127.0.0.1 --port 4000
+Restart=always
+RestartSec=5
+StandardOutput=append:%h/ai-gateway/logs/stdout.log
+StandardError=append:%h/ai-gateway/logs/stderr.log
+
+[Install]
+WantedBy=default.target

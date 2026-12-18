@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Hyprpaper
+Comment=Wallpaper daemon for Hyprland
+Exec=hyprpaper
+Terminal=false
+Hidden=true
+X-GNOME-Autostart-enabled=false

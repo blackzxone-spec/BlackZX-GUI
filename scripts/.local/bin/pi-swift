@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# pi-swift — запуск Pi на изолированном контуре Swift (Basalt v0.8.0, :8090).
+# Дефолтный pi НЕ меняет (settings.json остаётся basalt :8080).
+# Контур поднимается вручную: start-ai1 (при нехватке RAM/VRAM — понятный отказ, exit 1).
+# Дефолт: swift-qwen4-8090-262k. Переопределить: PI_SWIFT_MODEL=<id> pi-swift
+set -u
+URL="http://127.0.0.1:8090/v1/models"
+MODEL="${PI_SWIFT_MODEL:-swift-qwen4-8090-262k}"
+
+if ! curl -sf -o /dev/null --max-time 3 "$URL"; then
+  echo "Контур Swift :8090 не отвечает ($URL)." >&2
+  echo "Поднимите: start-ai1   (при нехватке памяти — понятный отказ и exit 1; stop-ai молча НЕ вызывается)" >&2
+  exit 1
+fi
+
+exec pi --provider basalt-swift --model "$MODEL" "$@"

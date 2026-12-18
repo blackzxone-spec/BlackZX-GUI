@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# sunshine-on [on|off|status] — Sunshine по требованию (автозапуск отключён: ~340 МБ на старте).
+U=app-dev.lizardbyte.app.Sunshine
+case "${1:-on}" in
+  on)  systemctl --user start "$U" ;;
+  off) systemctl --user stop "$U" ;;
+  *)   systemctl --user status "$U" --no-pager --lines=0 ;;
+esac
+systemctl --user is-active "$U"

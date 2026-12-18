@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# tg-bot-guard — проверка и бережное поддержание Telegram-бота @san_pi_bot
+# (юнит tg-poll.service, ~/.local/share/tg-poll/tg_poll.py). Этап 25-6 контура СВП.
+#
+# Принципы защиты:
+#   - штатно работающего бота НЕ рестартует: ensure при active = no-op;
+#   - запуск только через systemctl --user (юнит с Restart=always); прямой запуск
+#     python3 tg_poll.py запрещён — дубли исключены и systemd-юнитом, и самим ботом
+#     (poller.lock: второй инстанс выходит с "another poller instance is running");
+#   - секреты не читает и не печатает: токен бота живёт в PLAN_DOC и читается ботом
+#     на лету; guard проверяет только наличие файла и права (ожидается 600);
+#   - режим сети Telegram API печатается только как direct|proxy (без URL/секретов
+#     прокси: TG_POLL_PROXY задан в Environment юнита — значение не раскрывается);
+#   - от одновременных запусков guard защищён собственным flock (guard.lock).
+#
+# Команды:
+#   tg-bot-guard status   — состояние: юнит, число процессов, логи, файлы/права (rc 0/1)
+#   tg-bot-guard ensure   — если юнит не активен — бережный запуск и проверка; иначе no-op
+#   tg-bot-guard check    — то же, что status (синтаксический алиас для мониторинга)
+set -euo pipefail
+
+UNIT="tg-poll.service"
+SC="systemctl --user"
+DIR="$HOME/.local/share/tg-poll"
+PLAN_DOC="$HOME/Документы/Часть_2_Удалённое_управление_Telegram_+_PicoClaw_+_ACP_и_Проекты.md"
+GUARD_LOCK="$DIR/guard.lock"
+
+# Якорный паттерн: считаем только реальные процессы-поллеры (pgrep -f иначе ловит любой
+# shell/редактор, в argv которого встретится строка tg_poll.py — ложные «дубли»).
+nprocs() { pgrep -fc '^/usr/bin/python3 .*/tg_poll\.py' 2>/dev/null || true; }
+
+status() {
+  local active enabled npids fatal pbytes pd rc=0
+  active=$($SC is-active "$UNIT" 2>/dev/null || true)
+  enabled=$($SC is-enabled "$UNIT" 2>/dev/null || true)
+  npids=$(nprocs); npids=${npids:-0}
+  echo "юнит:      $UNIT — $active (enabled: ${enabled:-?})"
+  echo "процессов: $npids (ожидается ≤1; дубли отсекает poller.lock самого бота)"
+  # Режим сети: только direct|proxy — значение TG_POLL_PROXY (URL/секрет) НЕ печатаем
+  if $SC show -p Environment --value "$UNIT" 2>/dev/null | grep -q 'TG_POLL_PROXY='; then
+    echo "сеть:       Telegram API — proxy (TG_POLL_PROXY задан в юните; URL скрыт)"
+  else
+    echo "сеть:       Telegram API — direct"
+  fi
+  if [[ $active != active ]]; then
+    echo "СТАТУС: бот остановлен — поднимет start-ai или: tg-bot-guard ensure"
+    return 1
+  fi
+  if (( npids > 1 )); then
+    echo "СТАТУС: ОБНАРУЖЕН ДУБЛЬ-ПРОЦЕСС tg_poll.py ($npids) — разберись вручную: pgrep -af tg_poll.py"
+    rc=1
+  fi
+
+  fatal=$(grep -c 'FATAL\|Traceback' "$DIR/log.txt" 2>/dev/null || true); fatal=${fatal:-0}
+  pbytes=$(wc -c < "$DIR/stderr.log" 2>/dev/null || echo '?')
+  echo "логи:      FATAL/Traceback в log.txt: $fatal; stderr.log: $pbytes байт"
+  (( fatal == 0 )) || rc=1
+
+  if [[ -f $PLAN_DOC ]]; then
+    pd=$(stat -c '%a' "$PLAN_DOC" 2>/dev/null || echo '?')
+    echo "PLAN_DOC: есть, права $pd (токен внутри; рекомендуется 600)"
+    [[ $pd == 600 ]] || echo "  warn: права PLAN_DOC $pd — усиль: chmod 600 (защита токена)"
+  else
+    echo "PLAN_DOC: ОТСУТСТВУЕТ — бот не сможет прочитать токен!"
+    rc=1
+  fi
+
+  if [[ -f $DIR/state.json ]]; then
+    echo "state.json: на месте"
+  else
+    echo "state.json: ОТСУТСТВУЕТ (бот создаст новый; история offset-состояний потеряна)"
+    rc=1
+  fi
+
+  if (( rc == 0 )); then echo "СТАТУС: бот работоспособен, дублей и ошибок нет"; else echo "СТАТУС: есть замечания (см. выше)"; fi
+  return $rc
+}
+
+ensure() {
+  # lock от одновременных запусков guard (два терминала/cron/таймер)
+  exec 9>"$GUARD_LOCK"
+  if ! flock -n 9; then
+    echo "guard уже выполняется (guard.lock занят) — пропуск без действий"
+    return 0
+  fi
+  if $SC is-active -q "$UNIT"; then
+    echo "tg-poll.service уже активен — рестарт НЕ требуется (no-op, штатное поведение)"
+    return 0
+  fi
+  echo "tg-poll.service не активен — бережный запуск через systemctl…"
+  $SC start "$UNIT" || { echo "FAIL: systemctl start вернул ошибку — смотри journalctl --user -u $UNIT" >&2; return 1; }
+  local i
+  for i in $(seq 15); do
+    $SC is-active -q "$UNIT" && break
+    sleep 1
+  done
+  if $SC is-active -q "$UNIT"; then
+    echo "запущен: Main PID $($SC show -p MainPID --value "$UNIT" 2>/dev/null || echo '?')"
+    echo "Рекомендация: через 30 с проверь: tg-bot-guard status"
+  else
+    echo "FAIL: юнит не поднялся за 15 с — смотри $DIR/stderr.log и journalctl --user -u $UNIT" >&2
+    return 1
+  fi
+}
+
+case "${1:-status}" in
+  status) status ;;
+  check)  status ;;
+  ensure) ensure ;;
+  *) echo "usage: tg-bot-guard {status|check|ensure}" >&2; exit 2 ;;
+esac

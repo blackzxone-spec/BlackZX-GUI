@@ -1,0 +1,31 @@
+# user enabled:
+dl-bar.path                 enabled enabled
+basalt-mcp-bridge.service   enabled enabled
+basalt-mcp-tunnel.service   enabled enabled
+wireplumber.service         enabled enabled
+xdg-user-dirs.service       enabled enabled
+ydotool.service             enabled enabled
+gnome-keyring-daemon.socket enabled enabled
+p11-kit-server.socket       enabled enabled
+pipewire-pulse.socket       enabled enabled
+pipewire.socket             enabled enabled
+10 unit files listed.
+# system enabled (нестандартные):
+cachyos-iw-set-regdomain.path      enabled disabled
+avahi-daemon.service               enabled disabled
+bluetooth.service                  enabled disabled
+clash-verge-service.service        enabled disabled
+greetd.service                     enabled disabled
+limine-snapper-sync.service        enabled disabled
+NetworkManager-dispatcher.service  enabled disabled
+NetworkManager-wait-online.service enabled disabled
+NetworkManager.service             enabled disabled
+nvidia-oc.service                  enabled disabled
+sshd.service                       enabled disabled
+ufw.service                        enabled disabled
+avahi-daemon.socket                enabled disabled
+remote-fs.target                   enabled enabled
+cachyos-rate-mirrors.timer         enabled disabled
+fstrim.timer                       enabled disabled
+snapper-cleanup.timer              enabled disabled
+25 unit files listed.

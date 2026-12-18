@@ -1,0 +1,16 @@
+{
+  "defaultProvider": "basalt",
+  "defaultModel": "qwen4-35b-a3b-nvfp4",
+  "providers": {},
+  "lastChangelogVersion": "1.9.1",
+  "defaultThinkingLevel": "medium",
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 17768,
+    "keepRecentTokens": 4000
+  },
+  "packages": [
+    "git:github.com/DietrichGebert/ponytail"
+  ],
+  "radiusIntroShown": true
+}

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ArtCraft Launcher
+GenericName=Application Launcher
+Comment=Install and manage ArtCraft ecosystem applications
+Exec=/home/blzx/.local/bin/artcraft-launcher %u
+Icon=artcraft-launcher
+Terminal=false
+Categories=Utility;

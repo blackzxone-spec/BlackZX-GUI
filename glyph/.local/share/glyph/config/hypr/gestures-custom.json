@@ -1,0 +1,10 @@
+{
+  "device_name_contains": "Function Trackpad",
+  "hold_one_finger_sec": 0.65,
+  "hold_move_tolerance": 25,
+  "swipe_two_finger_dx": 140,
+  "swipe_three_finger_dist": 120,
+  "swipe_four_finger_dist": 100,
+  "idle_reset_sec": 0.6,
+  "relkey_gestures": false
+}

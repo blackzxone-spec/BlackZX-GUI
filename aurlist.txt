@@ -1,0 +1,6 @@
+bibata-cursor-theme-bin
+clash-verge-rev-bin
+darkly-bin
+hyprmon-bin
+qtengine
+yay-bin

@@ -1,0 +1,14 @@
+{
+  "judges": {
+    "default": "jev,llm:/basalt/qwen4-35b-a3b-nvfp4"
+  },
+  "modes": {
+    "default": "active"
+  },
+  "decisionPoints": {
+    "tool.admission.test-log": "active",
+    "memory.capture": "active",
+    "memory.recall": "active",
+    "memory.merge": "active"
+  }
+}

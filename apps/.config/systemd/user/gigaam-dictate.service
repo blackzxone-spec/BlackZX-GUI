@@ -1,0 +1,17 @@
+[Unit]
+Description=GigaAM dictation daemon (CPU only)
+After=default.target
+
+[Service]
+Type=simple
+Environment=WAYLAND_DISPLAY=wayland-1
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=HYPRLAND_INSTANCE_SIGNATURE=11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947_1796106230_1137684353
+Environment=GIGAAM_MODEL_ID=ai-sage/GigaAM-v4
+Environment=GIGAAM_REVISION=rnnt
+ExecStart=%h/.local/share/gigaam-dictate/.venv/bin/python %h/.local/share/gigaam-dictate/daemon.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

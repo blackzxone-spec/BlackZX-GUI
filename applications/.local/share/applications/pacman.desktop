@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Пакман
+Comment=Классический Пакман (аркадный стиль)
+Exec=python3 /home/blzx/systems/packages/pacman/pacman.py
+Icon=pacman
+Categories=Game;ArcadeGame;
+Terminal=false
+StartupNotify=true

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "basalt": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Basalt Local",
+      "options": {
+        "baseURL": "http://127.0.0.1:8080/v1",
+        "apiKey": "local"
+      },
+      "models": {
+        "qwen4-35b-a3b-nvfp4": {
+          "name": "Qwen4 35B A3B NVFP4 (Basalt, main)",
+          "limit": {
+            "context": 65536,
+            "output": 65528
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          }
+        },
+        "inkling-2-mini": {
+          "name": "Inkling 2 Mini (Basalt, stub)",
+          "limit": {
+            "context": 262144,
+            "output": 16384
+          },
+          "cost": {
+            "input": 0,
+            "output": 0
+          }
+        }
+      }
+    }
+  },
+  "model": "basalt/qwen4-35b-a3b-nvfp4",
+  "plugins": [
+    "@dietrichgebert/ponytail"
+  ]
+}

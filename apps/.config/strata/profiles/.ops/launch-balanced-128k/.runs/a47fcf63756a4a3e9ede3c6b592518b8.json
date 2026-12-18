@@ -1,0 +1,50 @@
+{
+  "cancellation_policy": "caller_interrupt_may_leave_remote_work_running",
+  "events": [
+    {
+      "at": 1796489493.841802,
+      "seq": 1,
+      "state": "running"
+    },
+    {
+      "at": 1796489493.8436868,
+      "seq": 2,
+      "state": "failed"
+    }
+  ],
+  "finished_at": 1796489493.8436868,
+  "intent": {
+    "allow_source_migration": false,
+    "allow_source_switch": false,
+    "expected_instance_id": null,
+    "expected_owner_id": null,
+    "expected_profile_revision": "46b0e4854760b633",
+    "expected_source_sha256": null,
+    "startup_wait_s": 600.0,
+    "wait_s": 600.0
+  },
+  "kind": "runtime.restart",
+  "operation_id": "a47fcf63756a4a3e9ede3c6b592518b8",
+  "origin": "direct",
+  "owner_pid": 89138,
+  "profile": "launch-balanced-128k",
+  "profile_revision": "46b0e4854760b633",
+  "result": {
+    "error": "source_config_changed_restart_requires_migration",
+    "exit_code": 6,
+    "instance_id": null,
+    "launch_attested": null,
+    "ok": false,
+    "previous_instance_id": null,
+    "restarted": null,
+    "rollback_snapshot_cleanup_pending": null,
+    "rollback_source_config": null,
+    "rolled_back": null,
+    "source_migrated": null,
+    "source_switched": null,
+    "state": "ready"
+  },
+  "schema_version": 2,
+  "started_at": 1796489493.841802,
+  "state": "failed"
+}

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# stop-ai — корректная остановка ИИ-контура (порядок обратный start-ai), освобождение RAM.
+set -u
+SC="systemctl --user"
+
+echo "== stop-ai =="
+echo "RAM до:"; free -h | awk '/Mem:/{print "  used: "$3"  available: "$7}'
+
+# tg-poll/zeroclaw — лёгкие, сначала они; затем letta, embed и тяжёлый basalt
+$SC stop tg-poll.service zeroclaw.service letta.service letta-embed.service basalt.service 2>/dev/null
+# tg-poll (Restart=always) может оставаться в failed после stop — сбрасываем в чистый inactive
+$SC reset-failed basalt.service letta.service letta-embed.service zeroclaw.service tg-poll.service 2>/dev/null
+
+# ждём, пока все 5 юнитов действительно станут inactive (basalt-движок освобождает ~30GB не мгновенно)
+for i in $(seq 1 60); do
+  left=$($SC is-active basalt.service letta.service letta-embed.service zeroclaw.service tg-poll.service 2>/dev/null | grep -cvE '^(inactive|failed)$')
+  (( left == 0 )) && break
+  sleep 0.5
+done
+
+echo
+echo "== RAM после =="
+free -h | head -2
+if (( left == 0 )); then
+  echo "  [ok] все 5 сервисов остановлены, RAM освобождена"
+else
+  echo "  [warn] ещё активны: $left юнит(ов)" >&2
+fi

@@ -1,0 +1,13 @@
+[Unit]
+Description=Basalt MCP bridge (Streamable HTTP :8085/mcp, Bearer-токен)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/basalt-mcp-bridge
+ExecStart=%h/basalt-mcp-bridge/.venv/bin/python %h/basalt-mcp-bridge/server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

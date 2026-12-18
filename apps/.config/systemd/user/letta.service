@@ -1,0 +1,15 @@
+[Unit]
+Description=Letta V1 server (local, SQLite) — 127.0.0.1:8283
+After=network.target letta-embed.service
+Wants=letta-embed.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/services/letta
+EnvironmentFile=%h/services/letta/.env
+ExecStart=%h/services/letta/.venv/bin/uvicorn letta.server.rest_api.app:app --host 127.0.0.1 --port 8283
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Прыжок по всем открытым окнам на всех столах: fuzzel --dmenu -> focuswindow
+/usr/bin/hyprctl clients -j | /usr/bin/python3 -c '
+import json, sys, subprocess
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+lines = []
+for w in data:
+    if w.get("mapped") and w.get("visible") and not w.get("hidden"):
+        title = (w.get("title") or w.get("initialTitle") or "").replace("\x1f", " ")
+        ws = (w.get("workspace") or {}).get("name") or ""
+        lines.append("%s\x1f[ws %s] %s" % (w["address"], ws, title))
+if not lines:
+    sys.exit(0)
+r = subprocess.run(["/usr/bin/fuzzel", "--dmenu"], input="\n".join(lines), capture_output=True, text=True)
+line = (r.stdout or "").strip()
+if not line:
+    sys.exit(0)
+addr = line.split("\x1f", 1)[0].strip()
+if addr:
+    subprocess.run(["/usr/bin/hyprctl", "dispatch", "focuswindow", "address:" + addr])
+'

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# vpn — показать окно Clash Verge: запустить GUI (если окна нет), перенести на
+# текущий воркспейс и сфокусировать. Ядро VPN работает отдельно (clash-verge-service).
+set -u
+CLASS="clash-verge"
+
+find_win() {
+  hyprctl clients -j 2>/dev/null | jq -r --arg c "$CLASS" \
+    '.[] | select(.class == $c or .initialClass == $c) | .address' | head -n1
+}
+
+ws=$(hyprctl activeworkspace -j 2>/dev/null | jq -r '.id')
+addr=$(find_win)
+
+if [[ -z "$addr" ]]; then
+  # Окна нет: запускаем GUI. Если процесс уже жив (окно скрыто в трей) —
+  # повторный запуск через single-instance плагин покажет окно существующего экземпляра.
+  nohup clash-verge >/dev/null 2>&1 &
+  disown
+  # Ждём появления окна до ~5 секунд
+  for _ in $(seq 1 10); do
+    sleep 0.5
+    addr=$(find_win)
+    [[ -n "$addr" ]] && break
+  done
+fi
+
+if [[ -n "$addr" ]]; then
+  hyprctl dispatch focuswindow "address:$addr" >/dev/null
+  hyprctl dispatch movetoworkspacesilent "$ws" >/dev/null 2>&1 || true
+  echo "vpn: окно Clash Verge ($addr) на воркспейсе $ws"
+else
+  echo "vpn: окно Clash Verge не появилось за 5 секунд" >&2
+  exit 1
+fi

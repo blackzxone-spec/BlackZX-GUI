@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""letta-ask — отправить вопрос агенту core-assistant в Letta и напечатать финальный ответ.
+
+Зависимости: только stdlib (urllib.request, json). Agent ID читается из ~/services/letta/agent.id.
+Вопрос: аргументы командной строки или stdin. Формат API: Letta 0.9.1 MessageCreate (role+content).
+"""
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+BASE = "http://127.0.0.1:8283"
+AGENT_ID_FILE = os.path.expanduser("~/services/letta/agent.id")
+
+
+def main():
+    try:
+        with open(AGENT_ID_FILE) as f:
+            agent_id = f.read().strip()
+    except OSError as e:
+        sys.exit(f"letta-ask: не удалось прочитать agent id из {AGENT_ID_FILE}: {e}")
+
+    question = " ".join(sys.argv[1:]).strip()
+    if not question and not sys.stdin.isatty():
+        question = sys.stdin.read().strip()
+    if not question:
+        sys.exit("letta-ask: пустой вопрос (арументы или stdin)")
+
+    body = json.dumps({"messages": [{"role": "user", "content": question}]}).encode()
+    req = urllib.request.Request(
+        f"{BASE}/v1/agents/{agent_id}/messages",
+        data=body,
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            data = json.load(resp)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"letta-ask: HTTP {e.code}: {e.read().decode(errors='replace')[:300]}")
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        sys.exit(f"letta-ask: сервер недоступен ({BASE}): {e}")
+
+    final = ""
+    for msg in data.get("messages", []):
+        if msg.get("message_type") != "assistant_message":
+            continue
+        content = msg.get("content")
+        if isinstance(content, list):  # content blocks
+            content = " ".join(p.get("text", "") for p in content if isinstance(p, dict))
+        if isinstance(content, str):
+            final = content
+    print(final if final else "(пустой ответ агента)")
+
+
+if __name__ == "__main__":
+    main()

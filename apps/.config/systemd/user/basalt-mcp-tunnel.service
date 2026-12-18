@@ -1,0 +1,13 @@
+[Unit]
+Description=Cloudflare quick tunnel -> 127.0.0.1:8085 (внешний HTTPS для MCP)
+After=network-online.target basalt-mcp-bridge.service
+Wants=basalt-mcp-bridge.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/cloudflared tunnel --url http://127.0.0.1:8085 --no-autoupdate
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

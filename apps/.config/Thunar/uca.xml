@@ -1,0 +1,15 @@
+
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Open Terminal Here</name>
+	<submenu></submenu>
+	<unique-id>1793198447250938-1</unique-id>
+	<command>exo-open --working-directory %f --launch TerminalEmulator</command>
+	<description>Example for a custom action</description>
+	<range></range>
+	<patterns>*</patterns>
+	<startup-notify />
+	<directories />
+</action>
+<action><icon>document-save-as</icon><name>Конвертировать с помощью Filee</name><unique-id>filee-convert</unique-id><command>'/home/blzx/Загрузки/Filee-2.3.0-linux-x64/Filee' --convert %F</command><description>Конвертировать с помощью Filee</description><patterns>*</patterns><audio-files /><image-files /><other-files /><text-files /><video-files /></action></actions>

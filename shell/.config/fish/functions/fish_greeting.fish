@@ -1,0 +1,1 @@
+/home/blzx/.local/share/glyph/config/fish/functions/fish_greeting.fish

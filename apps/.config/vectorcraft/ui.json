@@ -1,0 +1,426 @@
+{
+  "about": false,
+  "action_sets": [
+    {
+      "actions": [
+        {
+          "name": "Duplicate and Offset 10 pt",
+          "steps": [
+            [
+              "object.move",
+              {
+                "copy": true,
+                "dx": 10,
+                "dy": 10
+              }
+            ]
+          ]
+        },
+        {
+          "name": "Unite and Simplify",
+          "steps": [
+            [
+              "object.pathfinder.unite",
+              {}
+            ],
+            [
+              "object.path.simplify",
+              {
+                "tolerance": 0.5
+              }
+            ]
+          ]
+        },
+        {
+          "name": "Center on Artboard",
+          "steps": [
+            [
+              "object.align",
+              {
+                "horizontal": "center",
+                "to": "artboard",
+                "vertical": "center"
+              }
+            ]
+          ]
+        },
+        {
+          "name": "Outline Text",
+          "steps": [
+            [
+              "type.createOutlines",
+              {}
+            ]
+          ]
+        },
+        {
+          "name": "Rotate 90° CW",
+          "steps": [
+            [
+              "object.rotate",
+              {
+                "angle": -90
+              }
+            ]
+          ]
+        },
+        {
+          "name": "Reflect Horizontal",
+          "steps": [
+            [
+              "object.reflect",
+              {
+                "axis": "vertical"
+              }
+            ]
+          ]
+        }
+      ],
+      "name": "Default Actions"
+    }
+  ],
+  "align_to": "selection",
+  "average_join": null,
+  "brightness": "MediumDark",
+  "color_guide": {
+    "amount": 50.0,
+    "steps": 4,
+    "variation": "tintsShades"
+  },
+  "color_guide_limit": "",
+  "color_hide_options": false,
+  "color_mode": null,
+  "control_bar": false,
+  "custom_workspaces": [],
+  "dialog": null,
+  "dock": true,
+  "dock_collapsed": false,
+  "dock_tab": "Properties",
+  "draw_mode": 0,
+  "dxf_import": null,
+  "dxf_options": null,
+  "engine_prefs": {
+    "aicbMode": "preserveAppearance",
+    "alignGlyphBoundsArea": false,
+    "alignGlyphBoundsPoint": false,
+    "alignmentGuides": true,
+    "anchorPathLabels": true,
+    "anchorSize": 3,
+    "animatedZoom": true,
+    "antiAliasedArtwork": true,
+    "antiAliasedBitmaps": false,
+    "appendConverted": true,
+    "autoCollapseIconPanels": false,
+    "autoSizeAreaType": false,
+    "autosaveInterval": 2,
+    "autosaveRecovery": true,
+    "backgroundExport": true,
+    "backgroundSave": true,
+    "baselineShiftIncrement": 2.0,
+    "blackOnScreen": "accurate",
+    "blackOutput": "accurate",
+    "canvasColor": "matchUi",
+    "constrainAngle": 0.0,
+    "constrainProportions": false,
+    "constructionAngles": "90° & 45° Angles",
+    "constructionGuides": true,
+    "copyAicb": false,
+    "copyAsPdf": false,
+    "copyAsSvg": true,
+    "cornerRadius": 12.0,
+    "ctrlClickSelectsBehind": true,
+    "curvatureRubberBand": true,
+    "disableAutoAddDelete": false,
+    "displayPrintSize": false,
+    "distanceGuides": true,
+    "doubleClickToIsolate": true,
+    "eyedropper": {
+      "apply": {
+        "appearance": {
+          "fill": {
+            "color": true,
+            "overprint": true,
+            "transparency": true
+          },
+          "stroke": {
+            "cap": true,
+            "color": true,
+            "dash": true,
+            "join": true,
+            "miter": true,
+            "overprint": true,
+            "transparency": true,
+            "weight": true
+          },
+          "transparency": true
+        },
+        "character": true,
+        "paragraph": true
+      },
+      "pickUp": {
+        "appearance": {
+          "fill": {
+            "color": true,
+            "overprint": true,
+            "transparency": true
+          },
+          "stroke": {
+            "cap": true,
+            "color": true,
+            "dash": true,
+            "join": true,
+            "miter": true,
+            "overprint": true,
+            "transparency": true,
+            "weight": true
+          },
+          "transparency": true
+        },
+        "character": true,
+        "paragraph": true
+      },
+      "sampleSize": 1
+    },
+    "fontNamesInEnglish": true,
+    "fontPreview": true,
+    "fontPreviewSize": "medium",
+    "fontsFolder": "",
+    "glyphSnap": {
+      "anchors": true,
+      "angular": true,
+      "baseline": true,
+      "bounds": true,
+      "proximity": true,
+      "xHeight": true
+    },
+    "gpuPerformance": true,
+    "gpuPreference": "automatic",
+    "gridColor": "#c8c8c8",
+    "gridStyle": "lines",
+    "gridSubdivisions": 8,
+    "gridlineEvery": 72.0,
+    "gridsInBack": true,
+    "guideColor": "#4affff",
+    "guideStyle": "lines",
+    "handleStyle": "solid",
+    "hideCornerWidgetAbove": 177.0,
+    "highlightAlternateGlyphs": false,
+    "highlightAnchorsOnHover": true,
+    "highlightSubstitutedFonts": true,
+    "historyStates": 500,
+    "hyphenationExceptions": "",
+    "hyphenationLanguage": "English: USA",
+    "identifyObjectsBy": "objectName",
+    "interfaceLanguage": "auto",
+    "japaneseCropMarks": false,
+    "keyboardIncrement": 1.0,
+    "largeTabs": false,
+    "linuxDisplayServer": "automatic",
+    "lowResProxyEps": false,
+    "measurementLabels": true,
+    "missingGlyphProtection": true,
+    "moveLockedWithArtboard": false,
+    "newArtBasic": true,
+    "numbersWithoutUnitsArePoints": true,
+    "objectHighlighting": true,
+    "objectSelectionByPathOnly": false,
+    "openDocumentsAsTabs": true,
+    "overrideCharColor": true,
+    "pasteOffset": 10.0,
+    "pasteTextFormatting": "keep",
+    "pathfinder": {
+      "precision": 0.01,
+      "removeRedundantPoints": false,
+      "removeUnpainted": false
+    },
+    "patternTileEdgeColor": "#4f80ff",
+    "penRubberBand": true,
+    "perspectiveWidget": {
+      "position": "topLeft",
+      "show": true
+    },
+    "placeholderText": true,
+    "pluginsFolder": "",
+    "realTimeDrawing": true,
+    "recentFilesCount": 20,
+    "recentFontsCount": 10,
+    "recoveryFolder": "",
+    "recoveryOffForComplex": false,
+    "renderThreads": -1,
+    "scaleCorners": false,
+    "scaleCursorWithUi": false,
+    "scaleStrokes": false,
+    "scratchPrimary": "Startup",
+    "scratchSecondary": "None",
+    "scrubNumericFields": true,
+    "selectSameTintPercent": false,
+    "selectionTolerance": 3.0,
+    "showEastAsianOptions": false,
+    "showHandlesMultipleAnchors": true,
+    "showHomeScreen": true,
+    "showIndicOptions": false,
+    "showPixelGrid": true,
+    "showSliceNumbers": true,
+    "showToolTips": true,
+    "singleCornerRadius": true,
+    "sliceLineColor": "#ff3f3f",
+    "smartGuideColor": "#ff3dfc",
+    "snapPerpendicular": true,
+    "snapTangent": true,
+    "snapToPointTolerance": 2.0,
+    "snappingTolerance": 4.0,
+    "spacingGuides": true,
+    "systemTitleBar": false,
+    "templatesFolder": "",
+    "toolGroupLabels": false,
+    "touchGestures": true,
+    "touchWorkspace": true,
+    "trackingIncrement": 20.0,
+    "trackpadRotateView": true,
+    "transformPanelPatterns": "default",
+    "transformPatternTiles": false,
+    "transformToolsGuides": true,
+    "typeSelectionByPathOnly": false,
+    "typeSizeIncrement": 2.0,
+    "uiAccent": "coral",
+    "uiBrightness": "mediumDark",
+    "uiColorScheme": "modern",
+    "uiScaling": 1.0,
+    "unitsAsianType": "points",
+    "unitsGeneral": "points",
+    "unitsStroke": "points",
+    "unitsType": "points",
+    "updateLinks": "askWhenModified",
+    "useCompression": false,
+    "usePreciseCursors": false,
+    "usePreviewBounds": false,
+    "useRegistrationPointForSymbol": false,
+    "zoomToSelection": true,
+    "zoomWithMouseWheel": false
+  },
+  "eps_options": null,
+  "favorite_fonts": [],
+  "flattener_preview": {
+    "highlight": "none",
+    "options": {
+      "antiAlias": true,
+      "balance": 75.0,
+      "clipComplexRegions": false,
+      "gradientPpi": 300.0,
+      "lineArtPpi": 300.0,
+      "preserveAlpha": false,
+      "preserveOverprints": true,
+      "strokesToOutlines": false,
+      "textToOutlines": false
+    },
+    "overprints": "preserve",
+    "preset": "Medium Resolution",
+    "showOptions": false
+  },
+  "floating_flyouts": [],
+  "flyout": null,
+  "group_tool": [
+    "selection",
+    "directSelection",
+    "magicWand",
+    "lasso",
+    "pen",
+    "curvature",
+    "type",
+    "lineSegment",
+    "rectangle",
+    "paintbrush",
+    "shaper",
+    "eraser",
+    "rotate",
+    "scale",
+    "width",
+    "freeTransform",
+    "shapeBuilder",
+    "perspectiveGrid",
+    "mesh",
+    "gradient",
+    "eyedropper",
+    "blend",
+    "dimension",
+    "symbolSprayer",
+    "columnGraph",
+    "artboard",
+    "hand",
+    "zoom"
+  ],
+  "image_trace_advanced": true,
+  "image_trace_preview": true,
+  "layers_panel": {
+    "layersOnly": false,
+    "locateSelected": false,
+    "rowSize": 26.0,
+    "thumbGroups": true,
+    "thumbLayers": true,
+    "thumbObjects": true
+  },
+  "library_panels": [],
+  "move_options": null,
+  "offset_path": null,
+  "open_panel": null,
+  "palette_open": false,
+  "palette_query": "",
+  "place_link": true,
+  "rearrange_artboards_spacing": null,
+  "recent_files": [],
+  "recent_fonts": [],
+  "shortcut_overrides": {},
+  "shortcut_set": "VectorCraft Defaults",
+  "simplify": null,
+  "slot_tool": {},
+  "status": "",
+  "status_bar": true,
+  "svg_options": null,
+  "task_bar": true,
+  "toolbar": true,
+  "toolbar_advanced": false,
+  "toolbar_double": false,
+  "toolbar_edits": {
+    "advanced": null,
+    "basic": null
+  },
+  "toolbar_pos": null,
+  "toolbar_show": {
+    "coloring": true,
+    "draw_mode": true,
+    "fill_stroke": true,
+    "screen_mode": true
+  },
+  "transform_each": null,
+  "view": {
+    "artboards": true,
+    "bounding_box": true,
+    "corner_widgets": true,
+    "edges": true,
+    "gradient_annotator": true,
+    "grid": false,
+    "guides": true,
+    "hidden_chars": false,
+    "live_paint_gaps": false,
+    "outline": false,
+    "pixel_preview": false,
+    "rulers": false,
+    "smart_guides": true,
+    "snap_to_glyph": false,
+    "snap_to_grid": false,
+    "snap_to_pixel": false,
+    "snap_to_point": true,
+    "templates": true,
+    "text_threads": true,
+    "trim_view": false,
+    "video_rulers": false
+  },
+  "window": {
+    "maximized": true,
+    "size": [
+      1440.0,
+      900.0
+    ]
+  },
+  "workspace": "Essentials"
+}

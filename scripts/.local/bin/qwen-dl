@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+import os, time, subprocess
+
+f = "/home/blzx/ai/basalt/models/Qwen4-35B-A3B-NVFP4.basalt"
+total = 45324505088
+prev_size = os.path.getsize(f) if os.path.exists(f) else 0
+prev_time = time.time()
+
+try:
+    while True:
+        cur = os.path.getsize(f) if os.path.exists(f) else 0
+        now = time.time()
+        dt = max(now - prev_time, 0.1)
+        speed = (cur - prev_size) / dt
+        prev_size, prev_time = cur, now
+
+        pct = min(cur / total * 100, 100.0)
+        filled = int(40 * pct / 100)
+        bar = "█" * filled + "░" * (40 - filled)
+
+        alive = subprocess.run(["pgrep", "-f", "Qwen4-35B-A3B-NVFP4.basalt"], capture_output=True).returncode == 0
+        eta = time.strftime("%H:%M:%S", time.gmtime((total - cur) / speed)) if speed > 1024 else "--:--:--"
+        status = "\033[92m● КАЧАЕТСЯ\033[0m" if alive else ("\033[96m✔ ГОТОВО\033[0m" if cur >= total * 0.99 else "\033[91m■ ОСТАНОВЛЕНО\033[0m")
+
+        print("\033[2J\033[H", end="", flush=True)
+        print("╭────────────────────────────────────────────────────────────────╮", flush=True)
+        print(f"│  Qwen4-35B-A3B-NVFP4.basalt  │  Статус: {status:<22} │", flush=True)
+        print("├────────────────────────────────────────────────────────────────┤", flush=True)
+        print(f"│  [\033[96m{bar}\033[0m] {pct:6.2f}%            │", flush=True)
+        print(f"│  Объём: {cur/1024**3:5.2f} / {total/1024**3:5.2f} GiB   │  Скорость: {speed/1024**2:5.2f} МБ/с     │", flush=True)
+        print(f"│  Осталось: {eta}            │  Выход: Ctrl+C (фон живёт)   │", flush=True)
+        print("╰────────────────────────────────────────────────────────────────╯", flush=True)
+        if cur >= total * 0.999 and not alive:
+            break
+        time.sleep(1.5)
+except KeyboardInterrupt:
+    print("\nМонитор закрыт. Загрузка продолжается в фоне.")

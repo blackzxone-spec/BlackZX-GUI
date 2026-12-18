@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# gigaam-ondemand — холодный старт/остановка демона диктовки GigaAM по требованию.
+# Контекст: автозапуск сессии ОТКЛЮЧЁН (юнит gigaam-dictate.service disabled); демон
+# поднимается только явным вызовом. Загрузка модели GigaAM-v4 (CPU) ~7 c, пик RAM ~1.8 GiB;
+# встроенная страховка: демон сам останавливается через 5 минут бездействия (daemon.py).
+# Подкоманды:
+#   start            — поднять демон и дождаться готовности (сокет в XDG_RUNTIME_DIR);
+#   stop             — остановить демон, освободить RAM;
+#   status           — состояние: active/stopped, RSS демона, сокет, статус автозапуска;
+#   toggle           — запущен => stop, иначе => start;
+#   dictate          — одноразовый сценарий: запись+транскрипция в буфер обмена через
+#                      gigaam-toggle (тот же путь, что хоткей SUPER+X); если демон не был
+#                      запущен ДО вызова — после записи корректно гасится;
+#   run <команда...> — обёртка для важных программ/сценариев: если демон не был запущен
+#                      ДО входа — поднимается на время команды и гасится по trap EXIT
+#                      (освобождая RAM); код возврата команды прозрачно сохраняется.
+# Примеры:
+#   gigaam-ondemand dictate
+#   gigaam-ondemand run my-dictation-dependent-app --flag
+#   gigaam-ondemand start && gigaam-ondemand toggle   # ручное управление
+set -uo pipefail
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+UNIT="gigaam-dictate.service"
+SOCKET="$XDG_RUNTIME_DIR/gigaam-dictate.sock"
+TOGGLE="$HOME/.local/bin/gigaam-toggle"
+READY_TIMEOUT="${GIGAAM_READY_TIMEOUT:-30}"   # загрузка модели ~7 c; запас на медленный диск
+
+is_active() { systemctl --user is-active --quiet "$UNIT"; }
+
+# Живой ли сокет: файл сокета остаётся и после остановки демона (daemon.py удаляет его
+# только при следующем старте), поэтому проверяем именно соединение, а не наличие файла.
+socket_ready() {
+  [ -S "$SOCKET" ] || return 1
+  python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.settimeout(2); s.connect(sys.argv[1])' "$SOCKET" 2>/dev/null
+}
+
+wait_ready() {
+  local n=0
+  while ! socket_ready && [ "$n" -lt "$READY_TIMEOUT" ]; do sleep 1; n=$((n+1)); done
+  socket_ready
+}
+
+cmd_start() {
+  if is_active; then echo "gigaam-ondemand: уже запущен ($UNIT)"; return 0; fi
+  echo "gigaam-ondemand: холодный старт $UNIT (загрузка модели ~7 c, пик RAM ~1.8 GiB)..."
+  systemctl --user start "$UNIT" || { echo "gigaam-ondemand: ОШИБКА запуска $UNIT" >&2; return 1; }
+  if wait_ready; then
+    echo "gigaam-ondemand: готов (сокет $SOCKET)"
+  else
+    echo "gigaam-ondemand: ОШИБКА: сокет не появился за ${READY_TIMEOUT} c — см. journalctl --user -u $UNIT" >&2
+    return 1
+  fi
+}
+
+cmd_stop() {
+  if ! is_active; then echo "gigaam-ondemand: не запущен (RAM уже свободна)"; return 0; fi
+  systemctl --user stop "$UNIT" && echo "gigaam-ondemand: остановлен, RAM освобождена"
+}
+
+cmd_status() {
+  local state pid rss en
+  state=$(systemctl --user is-active "$UNIT" 2>/dev/null || true)
+  if [ "$state" = active ] || [ "$state" = activating ]; then
+    pid=$(systemctl --user show -p MainPID --value "$UNIT" 2>/dev/null)
+    rss=$(ps -o rss= -p "${pid:-0}" 2>/dev/null | tr -d ' ')
+    echo "gigaam-ondemand: ЗАПУЩЕН ($UNIT: $state, pid ${pid:-?}, RSS $(( ${rss:-0} / 1024 )) MiB)"
+    if [ -S "$SOCKET" ]; then echo "  сокет: готов ($SOCKET)"; else echo "  сокет: отсутствует (модель ещё грузится?)"; fi
+  else
+    echo "gigaam-ondemand: ОСТАНОВЛЕН ($UNIT: ${state:-unknown})"
+  fi
+  # is-enabled для 'disabled' возвращает rc=1 — вывод сохраняем, код игнорируем
+  en=$(systemctl --user is-enabled "$UNIT" 2>/dev/null) || true
+  [ -n "$en" ] || en='?'
+  echo "  автозапуск сессии: $en (ожидание: disabled)"
+}
+
+cmd_toggle() { if is_active; then cmd_stop; else cmd_start; fi; }
+
+cmd_dictate() {
+  [ -x "$TOGGLE" ] || { echo "gigaam-ondemand: нет исполняемого $TOGGLE" >&2; return 1; }
+  local started_now=0 rc=0
+  if ! is_active; then cmd_start || return 1; started_now=1; fi
+  "$TOGGLE" start || rc=$?
+  if [ "$rc" -eq 0 ]; then "$TOGGLE" stop || rc=$?; fi
+  if [ "$started_now" = 1 ]; then cmd_stop; fi
+  if [ "$rc" -ne 0 ]; then
+    echo "gigaam-ondemand: диктовка завершилась с кодом $rc (пустая запись/ошибка — детали выше, от gigaam-toggle)" >&2
+  fi
+  return "$rc"
+}
+
+cmd_run() {
+  [ $# -ge 1 ] || { echo "usage: gigaam-ondemand run <команда...>" >&2; return 2; }
+  local started_now=0
+  if ! is_active; then cmd_start || return 1; started_now=1; fi
+  # trap с заранее развёрнутым флагом: гасим ТОЛЬКО тот демон, который подняли мы
+  # shellcheck disable=SC2064
+  trap "[ \"$started_now\" = 1 ] && systemctl --user stop '$UNIT' 2>/dev/null || true" EXIT
+  "$@"
+}
+
+case "${1:-}" in
+  start)   cmd_start ;;
+  stop)    cmd_stop ;;
+  status)  cmd_status ;;
+  toggle)  cmd_toggle ;;
+  dictate) cmd_dictate ;;
+  run)     shift; cmd_run "$@" ;;
+  *) echo "usage: gigaam-ondemand {start|stop|status|toggle|dictate|run <команда...>}" >&2; exit 2 ;;
+esac
