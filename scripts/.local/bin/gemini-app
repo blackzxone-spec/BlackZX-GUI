@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# gemini-app — launch-or-focus плавающего окна Gemini (brave --app, isolated profile)
+set -u
+RE='brave-gemini\.google\.com'
+A=$(hyprctl clients -j | jq -r --arg re "$RE" '[.[] | select(.class|test($re;"i"))][0].address // empty')
+if [ -n "$A" ]; then
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$A\" })" >/dev/null 2>&1
+  exit 0
+fi
+exec brave --user-data-dir="$HOME/.local/share/gemini-app" \
+  --app=https://gemini.google.com --no-first-run --disable-features=Translate

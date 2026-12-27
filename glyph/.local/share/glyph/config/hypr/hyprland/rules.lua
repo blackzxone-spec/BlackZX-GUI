@@ -51,12 +51,41 @@ hl.window_rule({ match = { class = "org.pulseaudio.pavucontrol|yad-icon-browser"
 hl.window_rule({ match = { class = "org.gnome.Settings" }, tag = "+float_70_80" })
 hl.window_rule({ match = { class = "nwg-look" }, tag = "+float_50_60" })
 
--- ChatGPT --app (brave, isolated profile): плавающее окно по центру
+-- ChatGPT/Gemini --app (brave, isolated profile): плавающее окно по центру, 5% прозрачности.
+-- app-режим Chromium задаёт class brave-<host>__-Default; флаг --class игнорируется,
+-- title плавает — матчим по class (полный regex, поэтому .* для суффикса профиля).
 hl.window_rule({
-    match  = { class = "brave", title = "ChatGPT" },
-    float  = true,
-    size   = "(monitor_w*0.7) (monitor_h*0.8)",
-    center = true,
+    match   = { class = "brave-chatgpt.com.*" },
+    float   = true,
+    size    = "(monitor_w*0.7) (monitor_h*0.8)",
+    center  = true,
+    opacity = "0.95 0.95 override",
+})
+hl.window_rule({
+    match   = { class = "brave-gemini.google.com.*" },
+    float   = true,
+    size    = "(monitor_w*0.7) (monitor_h*0.8)",
+    center  = true,
+    opacity = "0.95 0.95 override",
+})
+
+-- Pinterest --app (brave, isolated profile): плавающее окно по центру, 5% прозрачности
+hl.window_rule({
+    match   = { class = "brave-www.pinterest.com.*" },
+    float   = true,
+    size    = "(monitor_w*0.7) (monitor_h*0.8)",
+    center  = true,
+    opacity = "0.95 0.95 override",
+})
+
+-- Яндекс Музыка (yamusic-rs, native client): плавающее окно по центру, перетаскивается мышью.
+-- Клиент стартует в fullscreen — гасит его лаунчер yamusic-app (suppress_event не помогает).
+hl.window_rule({
+    match   = { class = "yamusic-rs" },
+    float   = true,
+    size    = "(monitor_w*0.7) (monitor_h*0.8)",
+    center  = true,
+    opacity = "0.95 0.95 override",
 })
 
 hl.window_rule({

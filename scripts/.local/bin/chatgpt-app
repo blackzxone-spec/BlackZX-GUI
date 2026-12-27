@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# chatgpt-app — launch-or-focus плавающего окна ChatGPT (brave --app, isolated profile)
+set -u
+RE='brave-chatgpt\.com'
+A=$(hyprctl clients -j | jq -r --arg re "$RE" '[.[] | select(.class|test($re;"i"))][0].address // empty')
+if [ -n "$A" ]; then
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$A\" })" >/dev/null 2>&1
+  exit 0
+fi
+exec brave --user-data-dir="$HOME/.local/share/chatgpt-app" \
+  --app=https://chatgpt.com --no-first-run --disable-features=Translate

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Gemini
+Comment=Gemini as a lightweight app window (Brave --app, isolated profile)
+Exec=/home/blzx/.local/bin/gemini-app
+Icon=brave-desktop
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=gemini;ai;google;гемини;ии;

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# yamusic-app — запуск Яндекс Музыки (yamusic-rs) плавающим окном по центру,
+# размер/прозрачность как у pinterest-app: 70% ширины / 80% высоты монитора.
+# Клиент стартует в fullscreen, что блокирует size/center правила — гасим fullscreen после запуска.
+# Повторный вызов фокусирует существующее окно (без дублей). Перетаскивание: Super+Shift+LMB.
+set -u
+addr_of() { hyprctl clients -j | jq -r '[.[] | select(.class=="yamusic-rs")][0].address // empty'; }
+disp() { hyprctl dispatch "$1" >/dev/null 2>&1; }
+
+A=$(addr_of)
+if [ -z "$A" ]; then
+  # запуск тем же путём, что и бинд (exec_cmd) — стабильнее прямого setsid
+  disp 'hl.dsp.exec_cmd("/home/blzx/.local/bin/yamusic-rs")'
+  for _ in $(seq 1 40); do A=$(addr_of); [ -n "$A" ] && break; sleep 0.5; done
+  [ -z "$A" ] && exit 0
+  sleep 2  # ждём стартовую последовательность fullscreen
+  # размер монитора, на котором появилось окно (monitor_w*0.7 / monitor_h*0.8)
+  MON=$(hyprctl clients -j | jq -r --arg a "$A" '.[] | select(.address==$a).monitor')
+  read -r MW MH < <(hyprctl monitors -j | jq -r --arg m "$MON" '.[] | select(.name==$m) | "\(.width) \(.height)"')
+  [ -z "$MW" ] && exit 0
+  W=$(( MW * 7 / 10 )); H=$(( MH * 8 / 10 ))
+  # гасим fullscreen + центрируем; клиент при старте может вернуть fullscreen — повторяем
+  for _ in 1 2 3 4 5; do
+    disp "hl.dsp.focus({ window = \"address:$A\" })"
+    disp "hl.dsp.window.fullscreen({ mode = 0 })"
+    disp "hl.dsp.window.resize({ x = $W, y = $H, relative = false })"
+    disp "hl.dsp.window.center()"
+    sleep 0.7
+    FS=$(hyprctl clients -j | jq -r --arg a "$A" '.[] | select(.address==$a).fullscreen')
+    [ "$FS" = "0" ] && break
+  done
+else
+  disp "hl.dsp.focus({ window = \"address:$A\" })"
+fi

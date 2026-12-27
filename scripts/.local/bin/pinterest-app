@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# pinterest-app — launch-or-focus плавающего окна Pinterest (brave --app, isolated profile)
+set -u
+RE='brave-www\.pinterest\.com'
+A=$(hyprctl clients -j | jq -r --arg re "$RE" '[.[] | select(.class|test($re;"i"))][0].address // empty')
+if [ -n "$A" ]; then
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$A\" })" >/dev/null 2>&1
+  exit 0
+fi
+exec brave --user-data-dir="$HOME/.local/share/pinterest-app" \
+  --app=https://www.pinterest.com --class=pinterest-app \
+  --force-dark-mode --enable-features=WebContentsForceDark \
+  --no-first-run --disable-features=Translate

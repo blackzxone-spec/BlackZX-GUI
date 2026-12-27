@@ -151,13 +151,17 @@ hl.bind(vars.kbTodoWs, fn.toggle_special("todo"))
 -- Apps
 hl.bind(vars.kbTerminal, hl.dsp.exec_cmd(vars.terminal))
 hl.bind("SUPER + T", hl.dsp.exec_cmd("foot -e /home/blzx/.local/bin/telega"))
+-- Quill (Telegram-клиент): launch-or-focus — single-instance, повторный запуск сам окно не выводит
+hl.bind("SUPER + ALT + T", hl.dsp.exec_cmd("~/.local/bin/quill-app"))
 hl.bind(vars.kbBrowser, hl.dsp.exec_cmd(vars.browser))
 hl.bind(vars.kbEditor, function() if vars.apps.editor then hl.exec_cmd(vars.apps.editor) end end)
 hl.bind(vars.kbFileExplorer, hl.dsp.exec_cmd(vars.fileExplorer))
 hl.bind("CTRL + ALT + V", hl.dsp.exec_cmd(vars.audioSettings))
-hl.bind("SUPER + Y", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/yamusic-rs"))
+hl.bind("SUPER + Y", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/yamusic-app")) -- Яндекс Музыка: float по центру (лаунчер гасит fullscreen клиента)
 hl.bind("SUPER + O", hl.dsp.exec_cmd("obs"))
-hl.bind("SUPER + G", hl.dsp.exec_cmd("~/.local/bin/chatgpt-app")) -- ChatGPT --app (isolated brave profile)
+hl.bind("SUPER + G", hl.dsp.exec_cmd("~/.local/bin/chatgpt-app")) -- ChatGPT --app (isolated brave profile, float по центру)
+hl.bind("SUPER + ALT + G", hl.dsp.exec_cmd("~/.local/bin/gemini-app")) -- Gemini --app (isolated brave profile, float по центру)
+hl.bind("SUPER + ALT + P", hl.dsp.exec_cmd("~/.local/bin/pinterest-app")) -- Pinterest --app (isolated brave profile, float)
 
 -- Utilities
 hl.bind("Print", hl.dsp.exec_cmd("mkdir -p ~/Изображения/Screenshots && grim -g \"$(slurp)\" - | tee ~/Изображения/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png | wl-copy"))

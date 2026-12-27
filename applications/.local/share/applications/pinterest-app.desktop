@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Pinterest
+Comment=Pinterest as a lightweight app window (Brave --app, isolated profile)
+Exec=/home/blzx/.local/bin/pinterest-app
+Icon=brave-desktop
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=пинтерест;идеи;доски;boards;ideas;
