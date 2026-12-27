@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# basalt-stats-open — статистика/портал активного контура Basalt в изолированном --app-окне (SUPER + B).
+# Порт: /v1/models × текущая модель pi (settings.json defaultModel).
+# Кандидаты: :8090 Swift, :8080 Muse/Glimmer (pi-muse), :8095 резерв (pipeline-endpoints.env).
+set -u
+RE='brave-127\.0\.0\.1'
+DEFAULT_MODEL=$(jq -r '.defaultModel // empty' "$HOME/.pi/agent/settings.json" 2>/dev/null)
+
+port=""
+for p in 8090 8080 8095; do
+  m=$(curl -sf --max-time 2 "http://127.0.0.1:$p/v1/models" | jq -r '.data[0].id // empty' 2>/dev/null)
+  [ -n "$m" ] || continue
+  port=${port:-$p}
+  if [ -n "$DEFAULT_MODEL" ] && [ "${m#*"$DEFAULT_MODEL"}" != "$m" ]; then port=$p; break; fi
+done
+
+if [ -z "$port" ]; then
+  notify-send -a basalt-stats "Basalt: сервер не отвечает" "Проверены :8090 (Swift), :8080 (Muse), :8095 (резерв). start-ai / pi-swift / pi-muse"
+  exit 1
+fi
+
+# Старое окно закрываем (в отличие от launch-or-focus у chatgpt/gemini): статистика всегда за текущий порт — контур мог переключиться
+A=$(hyprctl clients -j | jq -r --arg re "$RE" '[.[] | select(.class|test($re;"i"))][0].address // empty')
+KILL_ADDR="$A"
+if [ -n "$A" ]; then
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$A\" })" >/dev/null 2>&1
+  hyprctl dispatch 'hl.dsp.window.close()' >/dev/null 2>&1
+fi
+
+# Фокус на новое окно после открытия — иначе SUPER+Space попадёт в прежнее активное.
+# Повторяем 4с: соседние --app-окна (Gemini) могут одноразово красть фокус через ~2с — последний фокус побеждает.
+(
+  for _ in 1 2 3 4; do
+    sleep 1
+    N=$(hyprctl clients -j | jq -r --arg re "$RE" '[.[] | select(.class|test($re;"i"))][0].address // empty')
+    if [ -n "$N" ] && [ "$N" != "$KILL_ADDR" ]; then
+      hyprctl dispatch "hl.dsp.focus({ window = \"address:$N\" })" >/dev/null 2>&1
+    fi
+  done
+) &
+
+exec brave --user-data-dir="$HOME/.local/share/basalt-stats-app" \
+  --app="http://127.0.0.1:$port/" --class=basalt-stats-app \
+  --no-first-run --disable-features=Translate

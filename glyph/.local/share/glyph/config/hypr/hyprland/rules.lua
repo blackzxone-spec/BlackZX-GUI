@@ -75,6 +75,14 @@ hl.window_rule({
     opacity = "0.95 0.95 override",
 })
 
+-- Basalt stats --app (brave, isolated profile; :8090 Swift / :8080 Muse): тайлинг при старте; size/center/opacity — для ручного float (SUPER+Space)
+hl.window_rule({
+    match   = { class = "brave-127.0.0.1.*" },
+    size    = "(monitor_w*0.7) (monitor_h*0.8)",
+    center  = true,
+    opacity = "0.95 0.95 override",
+})
+
 -- Яндекс Музыка (yamusic-rs, native client): тайлинг при старте; size/center/opacity — для ручного float.
 -- Клиент стартует в fullscreen — гасит его лаунчер yamusic-app (suppress_event не помогает).
 hl.window_rule({

@@ -163,6 +163,7 @@ hl.bind("SUPER + O", hl.dsp.exec_cmd("obs"))
 hl.bind("SUPER + G", hl.dsp.exec_cmd("~/.local/bin/chatgpt-app")) -- ChatGPT --app (isolated brave profile, float по центру)
 hl.bind("SUPER + ALT + G", hl.dsp.exec_cmd("~/.local/bin/gemini-app")) -- Gemini --app (isolated brave profile, float по центру)
 hl.bind("SUPER + ALT + P", hl.dsp.exec_cmd("~/.local/bin/pinterest-app")) -- Pinterest --app (isolated brave profile, float)
+hl.bind("SUPER + B", hl.dsp.exec_cmd("~/.local/bin/basalt-stats-open")) -- Basalt: статистика активного порта (--app, тайл; SUPER+Space — float)
 
 -- Utilities
 hl.bind("Print", hl.dsp.exec_cmd("mkdir -p ~/Изображения/Screenshots && grim -g \"$(slurp)\" - | tee ~/Изображения/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png | wl-copy"))
