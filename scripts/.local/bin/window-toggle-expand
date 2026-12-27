@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# window-toggle-expand — SUPER+Space: активное окно плавающее ↔ развёрнутое.
+# fs=0 -> maximize (весь экран с баром); fs=1/2 -> снять разворот и вернуть в плавающее переносимое.
+set -u
+FS=$(hyprctl activewindow -j | jq -r '.fullscreen // empty')
+[ -z "$FS" ] && exit 0
+disp() { hyprctl dispatch "$1" >/dev/null 2>&1; }
+if [ "$FS" = "0" ]; then
+  disp 'hl.dsp.window.fullscreen({ mode = "maximized" })'
+else
+  [ "$FS" = "1" ] && disp 'hl.dsp.window.fullscreen({ mode = "maximized" })'
+  [ "$FS" = "2" ] && disp 'hl.dsp.window.fullscreen({ mode = "fullscreen" })'
+  # окно могло быть тайловым до разворота — возвращаем в плавающее переносимое
+  [ "$(hyprctl activewindow -j | jq -r '.floating')" = "false" ] && disp 'hl.dsp.window.float({ action = "toggle" })'
+fi

@@ -138,6 +138,7 @@ end)
 hl.bind(vars.kbPinWindow, hl.dsp.window.pin())
 hl.bind(vars.kbWindowFullscreen, hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(vars.kbWindowBorderedFullscreen, hl.dsp.window.fullscreen({ mode = "maximized" }))
+hl.bind("SUPER + Space", hl.dsp.exec_cmd("~/.local/bin/window-toggle-expand")) -- любое окно: плавающее ↔ развёрнутое (maximize с баром)
 hl.bind(vars.kbToggleWindowFloating, hl.dsp.window.float())
 hl.bind(vars.kbCloseWindow, hl.dsp.window.close())
 

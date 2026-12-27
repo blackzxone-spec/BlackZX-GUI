@@ -124,7 +124,7 @@ return {
     -- Misc
     kbSession                  = "CTRL + ALT + Delete",
     kbPower                    = "SUPER + Escape",
-    kbAltar                    = "SUPER + Space",
+    kbAltar                    = "SUPER + ALT + Space", -- перенесено 2026-12-27: SUPER+Space отдан под window-toggle-expand
     kbLock                     = "SUPER + L",
     kbRestoreLock              = "SUPER + ALT + L",
 }
