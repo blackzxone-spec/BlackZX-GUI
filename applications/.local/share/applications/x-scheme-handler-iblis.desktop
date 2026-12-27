@@ -3,6 +3,7 @@ Exec=/home/blzx/Загрузки/nekobox-5.11.28.3-x86_64-linux.AppImage -deepli
 MimeType=x-scheme-handler/nekoray;x-scheme-handler/nekobox;x-scheme-handler/v2raytun;
 Name=Iblis
 NoDisplay=true
+Hidden=true
 Terminal=false
 Type=Application
 

@@ -13,6 +13,9 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
 
+    -- Solaar: Logitech MX Master 3S — боковое колесо переключает воркспейсы (правила Solaar + thumb-ws)
+    hl.exec_cmd("solaar --window=hide")
+
     -- Auto delete trash 30 days old
     hl.exec_cmd("trash-empty 30")
 
@@ -40,17 +43,18 @@ hl.on("hyprland.start", function()
     -- Logitech MX Master 3S (BT): автопереподключение + тихий solaar для настройки устройства
     -- (профиль: ~/.config/solaar/config.yaml; ввод мыши работает и без solaar — через uhid-прокси ядра)
     hl.exec_cmd("sleep 8 && bluetoothctl connect D9:C9:68:63:DC:48 >/dev/null 2>&1 || true")
-    hl.exec_cmd("solaar -w hide")
+    -- hl.exec_cmd("solaar -w hide") -- RAM-тюнинг 2026-12-23: on-demand (115 MiB + триггер Xwayland 112 MiB); откат: ~/backups/ram-tune-2026-12-23/restore.sh
 
     -- Desktop essentials (rice-independent)
-    -- hl.exec_cmd("waybar") -- ОТСЕЧЕНО 1.2: лишний виджет, запущен при старте шелла
+    hl.exec_cmd("/home/blzx/.local/bin/waybar-watch") -- панель по наведению: 3с в памяти, потом выгрузка
+    hl.exec_cmd("/home/blzx/.local/bin/dock-watch") -- SW-dock снизу по наведению, выгрузка 3с
     hl.exec_cmd("mako")
     -- hl.exec_cmd("wl-paste --watch cliphist store") -- ОТСЕЧЕНО 1.2: дубль двух watcherов выше (text/image)
 
     -- Обои: по воркспейсам через hyprpaper (скрипт имеет защиту от двойного запуска с hyprland.conf)
     -- hl.exec_cmd("pkill swaybg; swaybg -i /home/blzx/Pictures/Wallpapers/Star-Wars-Darth-Vader-helmet_3840x2160.jpg -m fill")
-    -- On-demand (этап RAM-тюнинга): hyprpaper перенесён в start-ai (~197 МБ на старте сессии)
-    -- hl.exec_cmd("~/.local/bin/hypr-workspace-wallpapers.sh")
+    -- Обои по воркспейсам 1–9: автозапуск включён 2026-12-26 (скрипт сам поднимает hyprpaper; защита от двойного запуска внутри)
+    hl.exec_cmd("~/.local/bin/hypr-workspace-wallpapers.sh")
 
 end)
 

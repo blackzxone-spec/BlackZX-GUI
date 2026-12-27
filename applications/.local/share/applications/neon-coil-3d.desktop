@@ -1,0 +1,16 @@
+[Desktop Entry]
+# Managed-by: neon-coil-3d installer-v1
+Version=1.0
+Type=Application
+Name=NEON COIL 3D
+Name[ru]=NEON COIL 3D — Змейка
+GenericName=3D Snake
+GenericName[ru]=3D-змейка
+Comment=An offline neon arcade
+Comment[ru]=Неоновая 3D-змейка, работает без интернета
+Exec=bash "/home/blzx/.local/bin/neon-coil-3d"
+Icon=/home/blzx/.local/share/neon-coil-3d/icon.svg
+Terminal=false
+Categories=Game;ArcadeGame;
+StartupNotify=false
+StartupWMClass=NeonCoil3D

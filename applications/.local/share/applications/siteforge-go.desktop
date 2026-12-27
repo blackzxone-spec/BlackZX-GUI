@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SiteForge Go
+Comment=Локальный сервер SiteForge Go (LLM :8090)
+Exec=/home/blzx/.local/bin/siteforge-go
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;Utility;

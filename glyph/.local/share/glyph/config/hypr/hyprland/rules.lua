@@ -47,42 +47,38 @@ hl.window_rule({ match = { tag = "opaque_app" }, opaque = true })
 -- Sized & Centered Floaters
 hl.window_rule({ match = { class = "org.quickshell", title = "Rice" }, float = true, center = true }) -- переключатель шеллов
 hl.window_rule({ match = { class = "kitty", title = "nmtui" }, tag = "+float_60_70" })
-hl.window_rule({ match = { class = "org.pulseaudio.pavucontrol|yad-icon-browser" }, tag = "+float_60_70" })
+hl.window_rule({ match = { class = "yad-icon-browser" }, tag = "+float_60_70" }) -- pavucontrol (CTRL+ALT+V) — тайлинг
 hl.window_rule({ match = { class = "org.gnome.Settings" }, tag = "+float_70_80" })
 hl.window_rule({ match = { class = "nwg-look" }, tag = "+float_50_60" })
 
--- ChatGPT/Gemini --app (brave, isolated profile): плавающее окно по центру, 5% прозрачности.
+-- ChatGPT/Gemini --app (brave, isolated profile): тайлинг при старте; size/center/opacity — для ручного float (SUPER+Space).
 -- app-режим Chromium задаёт class brave-<host>__-Default; флаг --class игнорируется,
 -- title плавает — матчим по class (полный regex, поэтому .* для суффикса профиля).
 hl.window_rule({
     match   = { class = "brave-chatgpt.com.*" },
-    float   = true,
     size    = "(monitor_w*0.7) (monitor_h*0.8)",
     center  = true,
     opacity = "0.95 0.95 override",
 })
 hl.window_rule({
     match   = { class = "brave-gemini.google.com.*" },
-    float   = true,
     size    = "(monitor_w*0.7) (monitor_h*0.8)",
     center  = true,
     opacity = "0.95 0.95 override",
 })
 
--- Pinterest --app (brave, isolated profile): плавающее окно по центру, 5% прозрачности
+-- Pinterest --app (brave, isolated profile): тайлинг при старте; size/center/opacity — для ручного float
 hl.window_rule({
     match   = { class = "brave-www.pinterest.com.*" },
-    float   = true,
     size    = "(monitor_w*0.7) (monitor_h*0.8)",
     center  = true,
     opacity = "0.95 0.95 override",
 })
 
--- Яндекс Музыка (yamusic-rs, native client): плавающее окно по центру, перетаскивается мышью.
+-- Яндекс Музыка (yamusic-rs, native client): тайлинг при старте; size/center/opacity — для ручного float.
 -- Клиент стартует в fullscreen — гасит его лаунчер yamusic-app (suppress_event не помогает).
 hl.window_rule({
     match   = { class = "yamusic-rs" },
-    float   = true,
     size    = "(monitor_w*0.7) (monitor_h*0.8)",
     center  = true,
     opacity = "0.95 0.95 override",

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Black ZX Agent UI
+Comment=Local web dashboard for black-zx-agent
+Exec=/home/blzx/projects/black-zx-agent/scripts/open_ui.sh
+Icon=utilities-terminal
+Terminal=false
+Type=Application
+Categories=Development;Utility;

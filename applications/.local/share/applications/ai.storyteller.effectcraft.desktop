@@ -2,7 +2,7 @@
 Type=Application
 Name=EffectCraft
 Comment=Motion graphics and visual effects
-Exec="/home/blzx/Applications/effectcraft-0.26.0-linux-x86_64.AppImage" %F
+Exec="/home/blzx/systems/apps/effectcraft-0.26.0-linux-x86_64.AppImage" %F
 Icon=ai.storyteller.effectcraft
 Terminal=false
 Categories=AudioVideo;Video;Graphics;2DGraphics;

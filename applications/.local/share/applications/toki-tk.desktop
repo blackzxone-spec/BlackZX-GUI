@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Toki (Swift)
+Comment=Toki TUI с моделью swift-qwen4-8090-262k
+Exec=foot -- /home/blzx/.local/bin/tk --model swift
+Icon=/home/blzx/.local/share/icons/toki-tk.svg
+Categories=Development;Utility;
+Keywords=toki;tk;ai;qwen;swift;llm;
+StartupNotify=false

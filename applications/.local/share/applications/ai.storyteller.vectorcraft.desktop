@@ -2,7 +2,7 @@
 Type=Application
 Name=VectorCraft
 Comment=Vector illustration
-Exec="/home/blzx/Applications/vectorcraft-0.25.2-linux-x86_64.AppImage" %F
+Exec="/home/blzx/systems/apps/vectorcraft-0.25.2-linux-x86_64.AppImage" %F
 Icon=ai.storyteller.vectorcraft
 Terminal=false
 Categories=Graphics;2DGraphics;VectorGraphics;
