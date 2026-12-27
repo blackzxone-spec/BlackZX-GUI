@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ChatGPT
+Comment=ChatGPT as a lightweight app window (Brave --app, isolated profile)
+Exec=/home/blzx/.local/bin/chatgpt-app
+Icon=yamusic-rs
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=chatgpt;ai;openai;чат;ии;

@@ -8,7 +8,7 @@ local vars = require("variables")
 
 -- приложения (kitty) сами просят maximize при открытии — игнорируем, тайлинг решает сам
 hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
-hl.window_rule({ match = { class = "foot" }, opacity = "0.96 0.96 override" })
+hl.window_rule({ match = { class = "foot" }, opacity = "0.93 0.93 override" })
 
 hl.window_rule({ match = { float = true, xwayland = false }, center = true }) -- Center all floating windows (not xwayland cause popups)
 
@@ -50,6 +50,14 @@ hl.window_rule({ match = { class = "kitty", title = "nmtui" }, tag = "+float_60_
 hl.window_rule({ match = { class = "org.pulseaudio.pavucontrol|yad-icon-browser" }, tag = "+float_60_70" })
 hl.window_rule({ match = { class = "org.gnome.Settings" }, tag = "+float_70_80" })
 hl.window_rule({ match = { class = "nwg-look" }, tag = "+float_50_60" })
+
+-- ChatGPT --app (brave, isolated profile): плавающее окно по центру
+hl.window_rule({
+    match  = { class = "brave", title = "ChatGPT" },
+    float  = true,
+    size   = "(monitor_w*0.7) (monitor_h*0.8)",
+    center = true,
+})
 
 hl.window_rule({
     match  = { tag = "float_60_70" },
@@ -134,4 +142,4 @@ hl.layer_rule({ match = { namespace = "demonshot-.*" }, no_anim = true })
 -- меню питания своей анимации нет — мягкий fade
 hl.layer_rule({ match = { namespace = "glyph-power" }, animation = "fade" })
 hl.layer_rule({ match = { namespace = "glyph-(launcher|edge|island|buds|quick|home|bar|caffeine|shot|clip|charms|vpn|deck|prefs|hot|cal|wall|back)" }, no_anim = true })
-hl.window_rule({ match = { class = "^(thunar|Thunar)$" }, opacity = "0.96 0.96 override" })
+hl.window_rule({ match = { class = "^(thunar|Thunar)$" }, opacity = "0.93 0.93 override" })

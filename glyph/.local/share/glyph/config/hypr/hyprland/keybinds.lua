@@ -31,6 +31,7 @@ hl.bind("SUPER + N", hl.dsp.global("shell:ward"))
 hl.bind("SUPER + P", hl.dsp.global("shell:pact"))
 hl.bind("SUPER + A", hl.dsp.global("shell:quick")) -- быстрые настройки glyph
 hl.bind("SUPER + SHIFT + W", hl.dsp.global("shell:wall")) -- обои glyph
+hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("~/.local/bin/folio")) -- файловый менеджер Folio
 hl.bind(vars.kbSession, hl.dsp.global("shell:power")) -- CTRL+ALT+Delete — power-меню шелла (glyph)
 -- SUPER + Esc — прямой выключатель системы без меню (раньше здесь было shell:power; теперь Ctrl+Alt+Del открывает меню)
 hl.bind("SUPER + Escape", hl.dsp.exec_cmd("systemctl poweroff"))
@@ -156,6 +157,7 @@ hl.bind(vars.kbFileExplorer, hl.dsp.exec_cmd(vars.fileExplorer))
 hl.bind("CTRL + ALT + V", hl.dsp.exec_cmd(vars.audioSettings))
 hl.bind("SUPER + Y", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/yamusic-rs"))
 hl.bind("SUPER + O", hl.dsp.exec_cmd("obs"))
+hl.bind("SUPER + G", hl.dsp.exec_cmd("~/.local/bin/chatgpt-app")) -- ChatGPT --app (isolated brave profile)
 
 -- Utilities
 hl.bind("Print", hl.dsp.exec_cmd("mkdir -p ~/Изображения/Screenshots && grim -g \"$(slurp)\" - | tee ~/Изображения/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png | wl-copy"))
@@ -188,10 +190,6 @@ hl.bind(
 -- Sleep
 hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd(vars.sleepGestureCmd), { locked = true })
 
--- Voice dictation push-to-talk (gigaam-dictate): hold SUPER + X -> recording starts on press, stops and transcribes on release; text goes into clipboard only.
--- Change the hotkey by editing the strings below — must not conflict with existing bindings above/below this block; remove the whole block to disable it.
-hl.bind("SUPER + X", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/gigaam-toggle start"), { locked = true })
-hl.bind("SUPER + X", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/gigaam-toggle stop"), { release = true, locked = true })
 
 -- Clipboard
 hl.bind("SUPER + V", hl.dsp.exec_cmd("cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"))

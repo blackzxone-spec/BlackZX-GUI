@@ -62,16 +62,16 @@ return {
     windowGapsOut              = 14,
 
     -- Window styling
-    windowOpacity              = 0.96,
-    activeOpacity              = 0.96,
-    inactiveOpacity            = 0.96,
-    windowRounding             = 0,
+    windowOpacity              = 0.93,
+    activeOpacity              = 0.93,
+    inactiveOpacity              = 0.93,
+    windowRounding             = 8,
     windowBorderSize           = 2,
     activeWindowBorderColour   = {
-        colors = { "rgb(" .. scheme.crimson .. ")", "rgb(" .. scheme.rose .. ")", "rgb(" .. scheme.crimson .. ")" },
+        colors = { "rgb(FFE81F)", "rgb(8A6D00)" },
         angle = 135,
     },
-    inactiveWindowBorderColour = "rgb(" .. scheme.wine .. ")",
+    inactiveWindowBorderColour = "rgb(3A3406)",
 
     -- Misc
     volumeStep                 = 5,
