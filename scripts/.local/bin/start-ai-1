@@ -9,6 +9,10 @@ set -u
 PROFILE="muse"
 CHECK=0
 SMOKE=0
+AI_STATUS_FILE="/run/user/$(id -u)/ai-status.json"
+write_ai_status() { # contour model port — метка контура для tg-poll (read-only статус из Telegram)
+  printf '{"contour":"%s","model":"%s","port":%s,"ts":"%s"}\n' "$1" "$2" "$3" "$(date -Is)" > "$AI_STATUS_FILE" 2>/dev/null || true
+}
 
 usage() {
   cat <<'EOF'
@@ -45,7 +49,7 @@ if [ "$PROFILE" = "muse" ]; then
   MODEL="glimmer-stq3-dflash"
   LOG="$HOME/.local/share/basalt/8080/logs/glimmer-8080.log"
   PREP="$HOME/ai/staging/glimmer-stq3/run-glimmer-prep.sh"
-  HINT="pi-muse"
+  HINT="Pi (tk не настроен для :8080; интерактивный выбор агента: start-ai)"
   WAIT_MAX=240
 else
   NAME="Swift-Qwen4-35B-A3B / Basalt 0.11.0"
@@ -60,7 +64,7 @@ else
   LOG="$HOME/ai/models/Swift-Qwen4-A3B-Basalt/basalt-8090-262k.log"
   MODEL_SIZE=34384266875
   WANT_RAM_GIB=28
-  HINT="pi-swift"
+  HINT="tk или Pi (интерактивный выбор агента: start-ai)"
   WAIT_MAX=900
 fi
 
@@ -204,12 +208,14 @@ fi
 for i in $(seq 1 "$WAIT_MAX"); do
   if endpoint_ready; then
     if [ "$PROFILE" = "muse" ]; then
+      write_ai_status muse glimmer-stq3-dflash 8080
       echo "  [ok] Muse Glimmer 1.5 :8080 готов — запускайте: $HINT"
       if [ "$SMOKE" = "1" ]; then smoke_hi || exit 1; fi
       exit 0
     fi
     st=$(curl -s --max-time 3 "$URL" 2>/dev/null | jq -r '.data[0].status.value // "unknown"' 2>/dev/null)
     if [ "$st" = "loaded" ]; then
+      write_ai_status swift swift-qwen4-8090-262k 8090
       echo "  [ok] Swift-Qwen4 :8090 loaded — запускайте: $HINT (модель $MODEL)"
       if [ "$SMOKE" = "1" ]; then smoke_hi || exit 1; fi
       exit 0

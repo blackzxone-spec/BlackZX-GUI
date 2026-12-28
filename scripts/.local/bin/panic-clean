@@ -2,23 +2,27 @@
 # panic-clean — экстренная очистка RAM: graceful ИИ/роутер/окна (stop-apps) + сброс небазовых юнитов/кешей (clean-boot).
 # НЕ трогает: сеть (NetworkManager), VPN (verge-mihomo/clash-verge-service), Hyprland, звук (pipewire/wireplumber),
 # Solaar, NineWall+swaybg (защита в clean-boot PROTECT_RE + root-уровень VPN-сервисов). poweroff НЕ вызывается.
-# Использование: panic-clean [--dry-run|-n]   (dry-run — только план, без изменений)
+# Использование: panic-clean [--dry-run|-n]   (dry-run — только план: без stop-apps, clean-boot --dry-run)
 set -uo pipefail
 
-# проброс --dry-run/-n к clean-boot
-fwd=()
+# dry-run = план-only (stop-apps пропускается, clean-boot --dry-run)
+dry=0
 for a in "$@"; do
-  case "$a" in --dry-run|-n) fwd+=(--dry-run) ;; esac
+  case "$a" in --dry-run|-n) dry=1 ;; esac
 done
 
 # 1) graceful: остановка ИИ-сервисов + плавное закрытие окон (stop-apps; сеть/VPN не трогает, poweroff нет)
-if command -v stop-apps >/dev/null 2>&1; then
+if [ "$dry" -eq 0 ] && command -v stop-apps >/dev/null 2>&1; then
   stop-apps >/dev/null 2>&1 || true
 fi
 
 # 2) жёсткий сброс: небазовые user-юниты + drop_caches=3 (clean-boot; PROTECT_RE щитит NineWall/swaybg/VPN/звук/Solaar)
 if command -v clean-boot >/dev/null 2>&1; then
-  exec clean-boot ${fwd[@]+"${fwd[@]}"}
+  if [ "$dry" -eq 1 ]; then
+    exec clean-boot --dry-run
+  else
+    exec clean-boot --apply
+  fi
 fi
 echo "panic-clean: clean-boot не найден в PATH (~/.local/bin/clean-boot)" >&2
 exit 1

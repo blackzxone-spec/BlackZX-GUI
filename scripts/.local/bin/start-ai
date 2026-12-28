@@ -18,6 +18,10 @@ fi
 # Хелперы объявлены до веток: ими пользуется дефолтная ветка.
 set -u
 SC="systemctl --user"
+AI_STATUS_FILE="/run/user/$(id -u)/ai-status.json"
+write_ai_status() { # contour model port — метка контура для tg-poll (read-only статус из Telegram)
+  printf '{"contour":"%s","model":"%s","port":%s,"ts":"%s"}\n' "$1" "$2" "$3" "$(date -Is)" > "$AI_STATUS_FILE" 2>/dev/null || true
+}
 
 wait_http() { # url timeout_sec подпись
   local url=$1 t=$2 name=$3 i=0
@@ -137,11 +141,12 @@ if [ "$ARG" = "1" ]; then
       st=$(curl -s --max-time 3 http://127.0.0.1:8090/v1/models | jq -r '.data[0].status.value // "unknown"' 2>/dev/null)
       if [ "$st" = "loaded" ]; then
         printf '\r  [load] %s (%ss)%80s\n' "$st" "$i" ""
-        echo "  Loaded 100% — можно запускать агента: pi-swift"
+        write_ai_status swift swift-qwen4-8090-262k 8090
+        echo "  Loaded 100% — контур Swift (:8090) готов; агент — tk или Pi (интерактивный выбор: start-ai)"
         echo "  [profile] ~/.pi/agent/models.json: provider basalt-swift, baseUrl http://127.0.0.1:8099/v1 (pi-fallback-router -> :8090; fallback в cloud qwen4-max и возврат — внутри роутера),"
         echo "            model id swift-qwen4-8090-compat (contextWindow 32768; алиас из $CFG)."
         echo "            smoke: curl -s http://127.0.0.1:8090/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"swift-qwen4-8090-compat\",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}],\"max_tokens\":32}'"
-        echo "            note: mu/OpenCode профили :8090 НЕ настроены — только pi (models.json)."
+        echo "            note: tk настроен на :8090 (basalt_swift, 262k, xhigh); pi — models.json (basalt-swift -> :8099); mu/OpenCode :8090 не настроены."
         # Telegram-бот после готовности :8090 (как в дефолтной ветке): guard ensure = no-op при активном.
         if [[ -x "$HOME/.local/bin/tg-bot-guard" ]]; then
           "$HOME/.local/bin/tg-bot-guard" ensure || true
