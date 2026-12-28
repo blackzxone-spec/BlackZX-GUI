@@ -54,7 +54,8 @@ hl.on("hyprland.start", function()
     -- Обои: по воркспейсам через hyprpaper (скрипт имеет защиту от двойного запуска с hyprland.conf)
     -- hl.exec_cmd("pkill swaybg; swaybg -i /home/blzx/Pictures/Wallpapers/Star-Wars-Darth-Vader-helmet_3840x2160.jpg -m fill")
     -- Обои по воркспейсам 1–9: автозапуск включён 2026-12-26 (скрипт сам поднимает hyprpaper; защита от двойного запуска внутри)
-    hl.exec_cmd("~/.local/bin/hypr-workspace-wallpapers.sh")
+    -- hl.exec_cmd("~/.local/bin/hypr-workspace-wallpapers.sh")  -- ОТКЛ 2026-12-28: гонка с NineWall (ninewall-watch/swaybg); обои применяет NineWall
+    hl.exec_cmd("~/.local/share/ninewall/ninewall-watch")  -- NineWall: обои по столам 1–9 (swaybg), единственный менеджер обоев — 2026-12-28
 
 end)
 

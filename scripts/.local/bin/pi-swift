@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pi-swift — запуск Pi на изолированном контуре Swift (Basalt v0.8.0, :8090).
+# pi-swift — запуск Pi на изолированном контуре Swift (Basalt v0.11.0, :8090).
 # Дефолтный pi НЕ меняет (settings.json остаётся basalt :8080).
 # Контур поднимается вручную: start-ai1 (при нехватке RAM/VRAM — понятный отказ, exit 1).
 # Дефолт: swift-qwen4-8090-262k. Переопределить: PI_SWIFT_MODEL=<id> pi-swift

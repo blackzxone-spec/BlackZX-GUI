@@ -1,3 +1,8 @@
+# UTF-8 locale guard: нужен для корректной отрисовки Unicode/рамок/глифов Nerd Font
+if not string match -qi '*utf*8*' -- "$LANG"
+    set -gx LANG C.UTF-8
+end
+
 # rice и прочее из install.sh лежит в ~/.local/bin, а Arch его в PATH не кладёт
 fish_add_path -g ~/.local/bin
 
@@ -37,6 +42,9 @@ if status is-interactive
     abbr ll 'ls -l'
     abbr la 'ls -a'
     abbr lla 'ls -la'
+    abbr /off ~/.local/bin/off   # выключение ПК: stop-apps + sync + poweroff (fish-abbr; в bash/zsh слэш в имени алиаса недопустим, там работает команда `off` из PATH)
+    abbr офф ~/.local/bin/off
+    abbr выключение ~/.local/bin/off
 
 
     # For jumping between prompts in foot terminal
@@ -44,3 +52,10 @@ if status is-interactive
         echo -en "\e]133;A\e\\"
     end
 end
+
+# Обход rtk-lint (rtk 1.3.0): запуск biome по абсолютному пути (rtk passthrough)
+alias biome '/home/blzx/.local/bin/biome'
+
+# fastfetch: адаптив вынесен в functions/fastfetch.fish (порог 105: <105 — один столбец без лого,
+# >=105 — лого сбоку с запасом от переносов). ff — алиас на неё, без расхождения порогов.
+alias ff 'fastfetch'

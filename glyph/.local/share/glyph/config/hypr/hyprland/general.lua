@@ -12,8 +12,8 @@ hl.config({
         border_size     = vars.windowBorderSize,
 
         col             = {
-            active_border   = 0xff3a3a3a,
-            inactive_border = 0xff1a1a1a,
+            active_border   = vars.activeWindowBorderColour,
+            inactive_border = vars.inactiveWindowBorderColour,
         },
     },
 

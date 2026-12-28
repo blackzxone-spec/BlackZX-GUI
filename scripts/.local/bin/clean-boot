@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# clean-boot — жёсткий сброс пользовательского сеанса к минимуму RAM (~2 ГБ, как после старта ОС).
+# По умолчанию dry-run: только показывает план и состояние.
+# Применение: clean-boot --apply (или fish-функции `стоп` / `stop`).
+# Шаги: stop-ai (Basalt/VRAM/RAM в ноль, LLaMA/Ollama — no-op) -> закрытие тяжёлых GUI ->
+# stop небазовых systemd --user юнитов -> clean-vm-caches (drop_caches=3 + compact_memory).
+# Защищает Hyprland, хоткеи/ввод, pipewire/wireplumber, dbus, NetworkManager, sshd, foot/fish и сеанс.
+# Без sudo (кэши — через явный sudo -n с понятным откатом); системные конфиги диска не трогает.
+set -u
+
+LOG="${CLEAN_BOOT_LOG:-$HOME/.local/state/clean-boot.log}"
+STOP_AI="${STOP_AI_BIN:-$HOME/.local/bin/stop-ai}"
+SC="systemctl --user"
+CACHE_HELPER="${CLEAN_VM_CACHES_BIN:-}"
+if [ -z "$CACHE_HELPER" ]; then
+  if [ -x /usr/local/bin/clean-vm-caches ]; then
+    CACHE_HELPER=/usr/local/bin/clean-vm-caches
+  elif [ -x "$HOME/.local/bin/clean-vm-caches" ]; then
+    CACHE_HELPER="$HOME/.local/bin/clean-vm-caches"
+  fi
+fi
+APPLY=0
+TERM_WAIT=8
+
+usage() {
+  cat <<EOF
+clean-boot — жёсткий сброс сеанса к минимуму RAM (~2 ГБ, как после старта ОС).
+  clean-boot            dry-run (по умолчанию): показать план, ничего не менять
+  clean-boot --apply    применить: stop-ai -> закрыть тяжёлые GUI и небазовые unit'ы -> сброс кешей
+  clean-boot --dry-run  явный dry-run
+  clean-boot --help     эта справка
+Fish: стоп / stop (вызывают clean-boot --apply; --dry-run — dry-run).
+Защищены: Hyprland, хоткеи/ввод, pipewire/wireplumber, dbus, NetworkManager, sshd, foot/fish, сеанс.
+Лог: $LOG
+EOF
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --apply|-a|стоп) APPLY=1 ;;
+    --dry-run|-n) APPLY=0 ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "clean-boot: неизвестный аргумент: $arg" >&2; exit 2 ;;
+  esac
+done
+
+mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
+log() { printf '%s\n' "$*" | tee -a "$LOG"; }
+
+proc_args() { tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null; }
+proc_argv0_base() {
+  local a
+  a=$(tr '\0' '\n' < "/proc/$1/cmdline" 2>/dev/null | head -1)
+  printf '%s' "${a##*/}"
+}
+proc_comm() { cat "/proc/$1/comm" 2>/dev/null; }
+port_busy() { ss -ltnH "sport = :$1" 2>/dev/null | grep -q .; }
+port_info() { ss -ltnpH "sport = :$1" 2>/dev/null | head -1 | cut -c1-140; }
+ram_info() { free -h | awk '/^Mem:/{print "used "$3" / total "$2" / avail "$7}'; }
+mem_avail_gib() { awk '/MemAvailable/{printf "%.2f", $2/1048576}' /proc/meminfo; }
+mem_used_gib() { awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{printf "%.2f", (t-a)/1048576}' /proc/meminfo; }
+mem_snapshot() {
+  local tag=$1
+  log "  [$tag] free -h:"
+  free -h | sed 's/^/    /' | tee -a "$LOG"
+  log "  [$tag] VRAM: $(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits -i 0 2>/dev/null | head -1 | awk -F', *' '{printf "%s MiB / %s MiB", $1, $2}')"
+  log "  [$tag] avail: $(mem_avail_gib) GiB | used: $(mem_used_gib) GiB"
+}
+vram_info() {
+  local v=""
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    v=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits -i 0 2>/dev/null \
+        | head -1 | awk -F', *' '{printf "%s MiB / %s MiB", $1, $2}')
+  fi
+  printf '%s' "${v:-n/a}"
+}
+
+# Лишние тяжёлые GUI/фоновые приложения вне автозагрузки Hyprland (argv[0]/comm, регистр не важен).
+KILL_RE='^(brave|brave-browser|chrome_crashpad_handler|chromium|chromium-browser|google-chrome|google-chrome-stable|firefox|firefox-bin|yandex-browser|yandex_browser|microsoft-edge|microsoft-edge-stable|opera|vivaldi|vivaldi-bin|code|code-insiders|codium|zed|zed-editor|idea|pycharm|webstorm|clion|goland|rider|datagrip|android-studio|studio|sublime_text|telegram-desktop|telegram|discord|discord-canary|slack|element|element-desktop|vesktop|whatsapp-desktop|zoom|teams|spotify|vlc|mpv|obs|obsidian|soffice.bin|libreoffice|gimp|krita|blender|inkscape|qbittorrent|transmission-gtk|steam|gamescope|clash-verge|hyprpaper|trash-empty|gpu-screen-recorder|quill|quill-webview)$'
+# Защищённые: Hyprland/хоткеи, ввод, терминалы/шеллы, звук, сеть, dbus, sshd, сеанс, агент pi.
+PROTECT_RE='^(hyprland|hyprland-shade|hypridle|hyprlock|keyd|ydotool|solaar|foot|footclient|fish|sshd|sshd-session|systemd|pi|xwayland|greetd|mako|dbus-daemon|dbus-broker|pipewire|pipewire-pulse|wireplumber|NetworkManager|nm-dispatcher|wpa_supplicant|iwd|gnome-keyring-daemon|xdg-desktop-portal|xdg-desktop-portal-hyprland|xdg-desktop-portal-gtk|gvfsd|at-spi-bus-launcher|at-spi2-registryd|quickshell|glyph|dl-bar-daemon\.py)$'
+# Базовые systemd --user юниты: сессия, звук, dbus, порталы, keyring, сеть/ssh.
+BASE_UNIT_RE='^(dbus-broker\.service|dbus\.service|dbus-:.*\.service|pipewire\.service|pipewire-pulse\.service|pipewire-media-session\.service|wireplumber.*\.service|xdg-desktop-portal\.service|xdg-desktop-portal-hyprland\.service|xdg-desktop-portal-gtk\.service|xdg-document-portal\.service|xdg-permission-store\.service|gnome-keyring-daemon\.service|gvfs-daemon\.service|gvfs-metadata\.service|dconf\.service|at-spi-dbus-bus\.service|.*wayland.*\.service)$'
+
+# Предки текущего процесса clean-boot (fish -> foot -> Hyprland) — неприкосновенны.
+ANCESTORS=" "
+p=$PPID
+while [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
+  ANCESTORS+=" $p"
+  p=$(awk '/^PPid:/{print $2; exit}' "/proc/$p/status" 2>/dev/null || true)
+done
+
+is_protected() { # pid name
+  local pid=$1 name=$2 args
+  [[ "$pid" == "$$" || "$pid" == "$PPID" ]] && return 0
+  [[ "$ANCESTORS" == *" $pid "* ]] && return 0
+  [[ "${name,,}" =~ $PROTECT_RE ]] && return 0
+  args=$(proc_args "$pid")
+  [[ "$args" == *pi-coding-agent* ]] && return 0
+  [[ "$args" == *router.mjs* ]] && return 0
+  return 1
+}
+
+scan_candidates() {
+  local d pid uid name comm
+  for d in /proc/[0-9]*; do
+    pid=${d#/proc/}
+    uid=$(awk '/^Uid:/{print $2; exit}' "$d/status" 2>/dev/null)
+    [ "${uid:-}" = "$EUID" ] || continue
+    name=$(proc_argv0_base "$pid")
+    [ -n "$name" ] || continue
+    comm=$(proc_comm "$pid")
+    is_protected "$pid" "$name" && continue
+    if [[ "${name,,}" =~ $KILL_RE || "${comm,,}" =~ $KILL_RE ]]; then
+      printf '%s\n' "$pid"
+    fi
+  done
+}
+
+scan_nonbase_units() {
+  $SC list-units --type=service --state=active --no-legend --no-pager 2>/dev/null | awk '{print $1}' | while IFS= read -r u; do
+    [ -n "$u" ] || continue
+    [[ "$u" =~ $BASE_UNIT_RE ]] && continue
+    printf '%s\n' "$u"
+  done
+}
+
+describe_pid() {
+  local pid=$1 rss args
+  rss=$(awk '/^VmRSS:/{printf "%.0f MiB", $2/1024}' "/proc/$pid/status" 2>/dev/null)
+  args=$(proc_args "$pid" | cut -c1-140)
+  printf 'PID %-6s RSS %-8s %s' "$pid" "${rss:-?}" "$args"
+}
+
+pids_by_comm() {
+  local c=$1 d pid comm
+  for d in /proc/[0-9]*; do
+    pid=${d#/proc/}
+    comm=$(cat "$d/comm" 2>/dev/null || true)
+    [ "$comm" = "$c" ] && printf '%s ' "$pid"
+  done
+}
+
+show_protected() {
+  log "  Hyprland=[$(pids_by_comm Hyprland)] foot=[$(pids_by_comm foot)] fish=[$(pids_by_comm fish)] sshd=[$(pids_by_comm sshd)] pi=[$(pids_by_comm pi)]"
+  log "  предки clean-boot (защищены):$ANCESTORS"
+}
+
+log "== clean-boot $([ "$APPLY" -eq 1 ] && echo '--apply' || echo '--dry-run') ($(date '+%F %T')) =="
+mem_snapshot "до"
+log
+
+log "-- 1) AI-контур: stop-ai $([ "$APPLY" -eq 1 ] && echo '' || echo '--dry-run') --"
+rc_ai=0
+if [ -x "$STOP_AI" ]; then
+  if [ "$APPLY" -eq 1 ]; then
+    "$STOP_AI" 2>&1 | tee -a "$LOG"
+    rc_ai=${PIPESTATUS[0]}
+  else
+    "$STOP_AI" --dry-run 2>&1 | tee -a "$LOG"
+    rc_ai=${PIPESTATUS[0]}
+  fi
+else
+  log "  [WARN] stop-ai не найден: $STOP_AI"
+  rc_ai=1
+fi
+log
+
+log "-- 2) Кандидаты на завершение (GUI вне автозагрузки) --"
+cands=$(scan_candidates)
+if [ -z "$cands" ]; then
+  log "  (нет)"
+else
+  while IFS= read -r pid; do
+    [ -n "$pid" ] || continue
+    log "  $(describe_pid "$pid")"
+  done <<< "$cands"
+fi
+log "-- Защищённые (не трогаем) --"
+show_protected
+
+log "-- 2b) Небазовые активные systemd --user юниты (кандидаты на stop) --"
+units=$(scan_nonbase_units)
+if [ -z "$units" ]; then
+  log "  (нет)"
+else
+  while IFS= read -r u; do [ -n "$u" ] && log "  $u"; done <<< "$units"
+fi
+
+if [ "$APPLY" -eq 0 ]; then
+  log
+  log "-- План --"
+  log "  1) stop-ai — выгрузка Basalt/моделей/юнитов в ноль (порты 8080/8090/8095, VRAM/RAM в лог; LLaMA/Ollama — no-op)"
+  log "  2) завершение кандидатов GUI: SIGTERM -> ожидание ${TERM_WAIT}s -> SIGKILL"
+  log "  3) systemctl --user stop небазовых юнитов: $(echo ${units:-нет} | tr '\n' ' ')"
+  log "  4) сброс кешей: ${CACHE_HELPER:-clean-vm-caches не найден} (sync + drop_caches=3 + compact_memory; sudo -n с откатом)"
+  log "  5) проверка RAM/VRAM (free -h, nvidia-smi, avail/used до/после), портов, юнитов и защищённых процессов"
+  log "  Запуск: clean-boot --apply   (или fish: стоп / stop; --dry-run — план)"
+  log "== clean-boot --dry-run: ничего не изменено =="
+  exit 0
+fi
+
+log
+log "-- 3) Завершение кандидатов: SIGTERM -> ожидание ${TERM_WAIT}s -> SIGKILL --"
+if [ -z "$cands" ]; then
+  log "  [skip] кандидатов нет"
+else
+  log "  [TERM] PID: $(echo "$cands" | tr '\n' ' ')"
+  echo "$cands" | xargs -r kill -TERM 2>/dev/null || true
+  for _ in $(seq 1 $((TERM_WAIT * 4))); do
+    [ -z "$(scan_candidates)" ] && break
+    sleep 0.25
+  done
+  remain=$(scan_candidates)
+  if [ -n "$remain" ]; then
+    log "  [KILL] остались после TERM: PID $(echo "$remain" | tr '\n' ' ')"
+    echo "$remain" | xargs -r kill -KILL 2>/dev/null || true
+    for _ in $(seq 1 12); do
+      [ -z "$(scan_candidates)" ] && break
+      sleep 0.25
+    done
+  fi
+  final=$(scan_candidates)
+  if [ -z "$final" ]; then
+    log "  [ok] кандидаты завершены"
+  else
+    log "  [WARN] остались: PID $(echo "$final" | tr '\n' ' ')"
+  fi
+fi
+
+log
+log "-- 4) Остановка небазовых systemd --user юнитов --"
+if [ -z "$units" ]; then
+  log "  [skip] небазовых активных юнитов нет"
+else
+  log "  [stop] $(echo "$units" | tr '\n' ' ')"
+  # shellcheck disable=SC2086
+  $SC stop $units 2>/dev/null || true
+  for _ in $(seq 1 20); do
+    units_rem=$(scan_nonbase_units)
+    [ -z "$units_rem" ] && break
+    sleep 0.25
+  done
+  units_rem=$(scan_nonbase_units)
+  if [ -z "$units_rem" ]; then
+    log "  [ok] небазовые юниты остановлены"
+  else
+    log "  [WARN] остались активны: $(echo "$units_rem" | tr '\n' ' ')"
+  fi
+fi
+
+log
+log "-- 5) Полный сброс pagecache/dentries/inodes + compact_memory --"
+rc_cache=0
+if [ -n "$CACHE_HELPER" ] && [ -x "$CACHE_HELPER" ]; then
+  "$CACHE_HELPER" 2>&1 | tee -a "$LOG"
+  rc_cache=${PIPESTATUS[0]}
+  if [ "$rc_cache" -eq 3 ]; then
+    log "  [WARN] нет NOPASSWD-sudo для clean-vm-caches — кэши не сброшены; откат: вручную sudo $CACHE_HELPER"
+  elif [ "$rc_cache" -ne 0 ]; then
+    log "  [WARN] clean-vm-caches завершился с rc=$rc_cache"
+  fi
+else
+  log "  [WARN] хелпер clean-vm-caches не найден (ожидался /usr/local/bin/clean-vm-caches или ~/.local/bin/clean-vm-caches)"
+  rc_cache=127
+fi
+
+log
+log "-- 6) Проверка --"
+rc=0
+[ "$rc_ai" -eq 0 ] || rc=1
+[ "$rc_cache" -eq 0 ] || rc=1
+for p in 8080 8090 8095; do
+  if port_busy "$p"; then
+    log "  [WARN] порт :$p занят: $(port_info "$p")"
+    rc=1
+  else
+    log "  [ok] порт :$p свободен"
+  fi
+done
+remain=$(scan_candidates)
+if [ -n "$remain" ]; then
+  log "  [WARN] остаточные GUI-кандидаты: PID $(echo "$remain" | tr '\n' ' ')"
+  rc=1
+else
+  log "  [ok] лишних GUI-процессов нет"
+fi
+remain_units=$(scan_nonbase_units)
+if [ -n "$remain_units" ]; then
+  log "  [WARN] остаточные небазовые юниты: $(echo "$remain_units" | tr '\n' ' ')"
+  rc=1
+else
+  log "  [ok] небазовых systemd --user юнитов нет"
+fi
+[ "$rc_cache" -eq 0 ] && log "  [ok] pagecache/dentries/inodes сброшены (drop_caches=3)" || log "  [WARN] сброс кэшей не выполнен (rc=$rc_cache) — нужен sudo/хелпер"
+mem_snapshot "после"
+log "-- Защищённые живы --"
+show_protected
+
+log
+if [ "$rc" -eq 0 ]; then
+  log "== clean-boot: OK — сеанс сброшен к автозагрузке (лог: $LOG) =="
+else
+  log "== clean-boot: WARN — есть замечания (лог: $LOG) =="
+fi
+exit "$rc"

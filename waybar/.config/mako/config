@@ -3,3 +3,5 @@ text-color=#e5e5e5
 border-color=#2a2a2a
 border-size=1
 default-timeout=4000
+# Star Wars system sounds
+on-notify=exec canberra-gtk-play -f /home/blzx/.local/share/sounds/StarWars/stereo/message.wav

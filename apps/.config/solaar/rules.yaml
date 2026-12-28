@@ -12,17 +12,15 @@
   - thumb_wheel_up
   - 20
 - Execute:
-  - /usr/bin/hyprctl
-  - eval
-  - hl.dispatch(hl.dsp.focus({ workspace = "+1" }))
+  - /home/blzx/.local/bin/thumb-ws
+  - "+1"
 ---
 - Test:
   - thumb_wheel_down
   - 20
 - Execute:
-  - /usr/bin/hyprctl
-  - eval
-  - hl.dispatch(hl.dsp.focus({ workspace = "-1" }))
+  - /home/blzx/.local/bin/thumb-ws
+  - "-1"
 ---
 - Key:
   - Middle Button
@@ -38,3 +36,11 @@
 - Execute:
   - /home/blzx/.local/bin/wtype
   - bash
+---
+- Key:
+  - Back Button
+  - pressed
+- KeyPress:
+  - - Control_L
+    - v
+  - click

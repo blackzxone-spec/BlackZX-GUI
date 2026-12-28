@@ -14,16 +14,16 @@ Singleton {
     readonly property bool light: st.light
 
     // светлая тема — та же раскладка, серые наоборот; красный не меняется
-    readonly property color bg: light ? "#E9E9E9" : "#000000"   // фон, обои
-    readonly property color s1: light ? "#FFFFFF" : "#0E0E0E"   // бар, панели
-    readonly property color s2: light ? "#F1F1F1" : "#1A1A1A"   // плитки, выкл.
-    readonly property color s3: light ? "#D9D9D9" : "#2A2A2A"   // линии, погасшие точки
-    readonly property color mute: light ? "#B8B8B8" : "#4A4A4A" // неактивное
-    readonly property color grey: light ? "#6E6E6E" : "#8C8C8C" // метки, вторичное
-    readonly property color fg: light ? "#0B0B0B" : "#F2F2F2"   // текст, вкл., фокус
+    readonly property color bg: light ? "#E9E9E9" : "#05070A"   // фон, обои — космос
+    readonly property color s1: light ? "#FFFFFF" : "#0A0C10"   // бар, панели
+    readonly property color s2: light ? "#F1F1F1" : "#12141A"   // плитки, выкл.
+    readonly property color s3: light ? "#D9D9D9" : "#1E222B"   // линии, погасшие точки
+    readonly property color mute: light ? "#B8B8B8" : "#3A4048" // неактивное
+    readonly property color grey: light ? "#6E6E6E" : "#8C9199" // метки, вторичное
+    readonly property color fg: light ? "#0B0B0B" : "#FFE81F"   // текст, вкл., фокус — SW-жёлтый
     readonly property color ink: light ? "#FFFFFF" : "#000000"  // текст на белой плитке
     readonly property color red: "#D71921"                      // максимум одна вещь на экране, и только «живое»
-    readonly property color glow: light ? Qt.rgba(0, 0, 0, 0.3) : Qt.rgba(1, 1, 1, 0.6)
+    readonly property color glow: light ? Qt.rgba(0, 0, 0, 0.3) : Qt.rgba(1, 0.91, 0.12, 0.45)
     readonly property color scrim: light ? Qt.rgba(0.91, 0.91, 0.91, 0.8) : Qt.rgba(0, 0, 0, 0.74)
 
     readonly property string dot: "Doto"                   // цифры и короткие слова, не мельче 26px
@@ -82,7 +82,7 @@ Singleton {
             property int wallLook: 0       // 0 точки, 1 серое фото, 2 цвет
             property int wallPitch: 10     // шаг точек, px
             property int wallBright: 85    // %, от фона до картинки
-            property int rounding: 20      // окна hypr
+            property int rounding: 8      // окна hypr
             property bool edges: true      // Glyph-полосы по краям (громкость/яркость, вспышки, прогресс)
             property int briSteps: 20      // яркость с клавиш: делений на шкалу, 40/20/10 — шаг 2.5/5/10 %
             property bool quickHover: true // быстрые настройки по наведению на правый край

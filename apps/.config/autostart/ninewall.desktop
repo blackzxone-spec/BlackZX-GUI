@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NineWall
+Exec="/home/blzx/.local/share/ninewall/ninewall-watch"
+OnlyShowIn=Hyprland;
+Terminal=false

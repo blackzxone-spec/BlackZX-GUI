@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NineWall — Обои
+Comment=Обои рабочих столов Hyprland
+Exec="/home/blzx/.local/share/ninewall/ninewall"
+Icon=/home/blzx/.local/share/ninewall/icon.svg
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=wallpaper;обои;Hyprland;

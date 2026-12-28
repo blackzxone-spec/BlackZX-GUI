@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# pi-muse — запуск Pi на локальном контуре Muse Glimmer 1.5 (:8080, glimmer-stq3-dflash).
+# Дефолтный pi НЕ меняет; :8090 не поднимает, :8080 должен быть уже запущен.
+# Дефолт: glimmer-stq3-dflash. Переопределить: PI_MUSE_MODEL=<id> pi-muse
+set -u
+URL="http://127.0.0.1:8080/v1/models"
+MODEL="${PI_MUSE_MODEL:-glimmer-stq3-dflash}"
+
+if ! curl -sf -o /dev/null --max-time 3 "$URL"; then
+  echo "Контур Muse Glimmer :8080 не отвечает ($URL)." >&2
+  echo "Запустите сервер на :8080 и повторите." >&2
+  exit 1
+fi
+
+exec pi --provider glimmer-local --model "$MODEL" "$@"

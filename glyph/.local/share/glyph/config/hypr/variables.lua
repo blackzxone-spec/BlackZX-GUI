@@ -109,7 +109,7 @@ return {
     kbCloseWindow              = "SUPER + C",
 
     -- Special workspaces toggles
-    kbSpecialWs                = "SUPER + S",
+    kbSpecialWs                = "SUPER + grave", -- перенесено с SUPER+S: конфликт с полноэкранным скриншотом (фокус прыгал в special:special, screen fade)
     kbSystemMonitorWs          = "CTRL + SHIFT + Escape",
     kbMusicWs                  = "SUPER + M",
     kbCommunicationWs          = "SUPER + D",

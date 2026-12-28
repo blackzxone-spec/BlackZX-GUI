@@ -4,7 +4,7 @@
   "height": 28,
   "modules-left": ["hyprland/workspaces"],
   "modules-center": ["clock"],
-  "modules-right": ["hyprland/language", "tray"],
+  "modules-right": ["pulseaudio", "network", "hyprland/language", "tray"],
   "hyprland/workspaces": {
     "format": "{icon}",
     "format-icons": { "active": "●", "default": "○", "empty": "·" },
@@ -15,19 +15,19 @@
   },
   "clock": {
     "format": "{:%H:%M  |  %d.%m.%Y}",
-    "tooltip-format": "<tt><small>{calendar}</small></tt>"
+    "tooltip-format": ""
   },
   "hyprland/language": {
     "format": "{short}"
   },
   "pulseaudio": {
     "format": "󰕾 {volume}%",
-    "format-muted": "󰝟 muted",
+    "format-muted": "󰝟 без звука",
     "on-click": "pavucontrol"
   },
   "network": {
     "format": "󰤨 {essid}",
-    "format-disconnected": "󰤭 offline",
+    "format-disconnected": "󰤭 нет сети",
     "tooltip-format": ""
   },
   "tray": {

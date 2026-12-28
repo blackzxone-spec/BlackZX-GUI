@@ -7,7 +7,7 @@ hl.config({
         inactive_opacity = vars.inactiveOpacity,
 
         blur = {
-            enabled           = false,
+            enabled           = true,
             xray              = vars.blurXray,
             special           = vars.blurSpecialWs,
             ignore_opacity    = true, -- Allows opacity blurring

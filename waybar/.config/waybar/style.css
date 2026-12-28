@@ -1,14 +1,14 @@
 * {
-  font-family: "JetBrainsMono Nerd Font";
+  font-family: "JetBrainsMono Nerd Font", "DejaVu Sans Mono", "Noto Color Emoji";
   font-size: 13px;
   border: none;
   border-radius: 0;
-  color: #e5e5e5;
+  color: #ffe81f;
 }
 
 window#waybar {
-  background: #111111;
-  border-bottom: 1px solid #2a2a2a;
+  background: #05070a;
+  border-bottom: 1px solid #3a3406;
   padding: 0 10px;
   min-height: 28px;
 }
@@ -19,7 +19,7 @@ window#waybar {
 }
 
 #workspaces button {
-  color: #e5e5e5;
+  color: #ffe81f;
   padding: 0 6px;
   margin: 3px 2px;
   background: transparent;
@@ -27,13 +27,13 @@ window#waybar {
 }
 
 #workspaces button.active {
-  color: #e5e5e5;
+  color: #ffe81f;
   background: transparent;
   border-bottom: none;
 }
 
 #workspaces button.empty {
-  color: #555555;
+  color: #57500f;
 }
 
 #workspaces button:hover {
@@ -50,14 +50,14 @@ window#waybar {
 }
 
 #tray {
-  border-left: 1px solid #2a2a2a;
+  border-left: 1px solid #3a3406;
 }
 
 tooltip {
-  background: #111111;
-  border: 1px solid #2a2a2a;
+  background: #05070a;
+  border: 1px solid #3a3406;
 }
 
 tooltip label {
-  color: #e5e5e5;
+  color: #ffe81f;
 }

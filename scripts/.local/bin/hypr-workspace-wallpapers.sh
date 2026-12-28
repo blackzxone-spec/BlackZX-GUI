@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Обои по рабочим столам 1–5 через hyprpaper IPC (hyprctl hyprpaper wallpaper).
+# Обои по рабочим столам 1–9 через hyprpaper IPC (hyprctl hyprpaper wallpaper).
 # Слушает socket2.sock Hyprland (python3 вместо socat), на workspace>>N / focusedmon>>*
 # ставит фон монитора активного воркспейса из таблицы ниже.
 set -u
@@ -9,11 +9,15 @@ set -u
 
 DIR="$HOME/Pictures/Wallpapers"
 declare -A WP=(
-  [1]="$DIR/Charles-william-wyllie-rba_the-backwater_AID483012.jpg"
-  [2]="$DIR/star-wars-may-the-3840x2160-22373.jpg"
-  [3]="$DIR/1star-wars-may-the-3840x2160-22373.jpg"
-  [4]="$DIR/crescent-earth-moon-3840x2160-27326.jpg"
-  [5]="$DIR/Star-Wars1.jpg"
+  [1]="$DIR/han-solo-is-a-revolution-1q.jpg"
+  [2]="$DIR/ahsoka-tano-path-hx.jpg"
+  [3]="$DIR/2025-star-wars-andor-season-2-bv.jpg"
+  [4]="$DIR/1star-wars-may-the-3840x2160-22373.jpg"
+  [5]="$DIR/SW.jpg"
+  [6]="$HOME/Изображения/wallpaperflare.com_wallpaper.jpg"
+  [7]="$HOME/Изображения/wallpaperflare.com_wallpaper (2).jpg"
+  [8]="$HOME/Изображения/star-wars-the-mandalorian-and-grogu-5k-new-kh.jpg"
+  [9]="$HOME/Изображения/star-wars-the-dark-side-dominion-b2.jpg"
 )
 
 apply() { # $1 = workspace 1..5, $2 = monitor (опционально)

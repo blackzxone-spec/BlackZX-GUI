@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# clean-vm-caches — безопасный сброс pagecache/dentries/inodes и проверка compact_memory.
+# Root-часть выполняет только: sync; echo 3 > /proc/sys/vm/drop_caches;
+# (при наличии) echo 1 > /proc/sys/vm/compact_memory. Без sudo — явный sudo -n с откатом (exit 3).
+# Установка (по желанию пользователя, требует sudo):
+#   sudo install -m 755 ~/dotfiles/scripts/.local/bin/clean-vm-caches /usr/local/bin/clean-vm-caches
+#   echo 'blzx ALL=(root) NOPASSWD: /usr/local/bin/clean-vm-caches' | sudo tee /etc/sudoers.d/clean-vm-caches
+set -u
+
+usage() {
+  cat <<'EOF'
+clean-vm-caches — сброс кэшей/буферов VM (sync + drop_caches=3) и compaction.
+  clean-vm-caches          выполнить (нужен root; при NOPASSWD-правиле — через sudo -n)
+  clean-vm-caches --help   эта справка
+Безопасность: пишет только в /proc/sys/vm/drop_caches (3) и /proc/sys/vm/compact_memory (1).
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  "") ;;
+  *) echo "clean-vm-caches: неизвестный аргумент: $1" >&2; usage >&2; exit 2 ;;
+esac
+
+SELF=$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")
+
+if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+  if command -v sudo >/dev/null 2>&1; then
+    sudo -n "$SELF" 2>/dev/null
+    rc=$?
+    [ "$rc" -eq 0 ] && exit 0
+  else
+    rc=127
+  fi
+  echo "clean-vm-caches: нет прав root/sudo -n (rc=$rc) — кэши НЕ сброшены." >&2
+  echo "  Откат/ручной запуск: sudo $SELF" >&2
+  echo "  Либо (если подтвердите sudo) установить /usr/local/bin/clean-vm-caches и sudoers.d только под этот скрипт." >&2
+  exit 3
+fi
+
+mem_line() {
+  awk '/^(MemFree|MemAvailable|Cached|Buffers|SReclaimable|Dirty|Writeback):/{printf "%s=%s%s ", $1, $2, $3}' /proc/meminfo
+  printf '\n'
+}
+
+echo "== clean-vm-caches (root, $(date '+%F %T')) =="
+echo "  MEM до:    $(mem_line)"
+sync || { echo "  [FAIL] sync завершился с ошибкой" >&2; exit 1; }
+if printf '3\n' > /proc/sys/vm/drop_caches; then
+  echo "  [ok] drop_caches=3 (pagecache/dentries/inodes сброшены)"
+else
+  echo "  [FAIL] не удалось записать 3 в /proc/sys/vm/drop_caches" >&2
+  exit 1
+fi
+
+rc_compact=0
+if [ -e /proc/sys/vm/compact_memory ]; then
+  if printf '1\n' > /proc/sys/vm/compact_memory; then
+    echo "  [ok] compact_memory=1 (дефрагментация памяти выполнена)"
+  else
+    echo "  [WARN] compact_memory присутствует, но запись 1 не удалась" >&2
+    rc_compact=1
+  fi
+else
+  echo "  [warn] /proc/sys/vm/compact_memory отсутствует в этом ядре"
+fi
+echo "  MEM после: $(mem_line)"
+free -h | sed 's/^/  /'
+exit "$rc_compact"

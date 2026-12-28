@@ -1,0 +1,10 @@
+[Unit]
+Description=pi model fallback router (:8099 -> Basalt :8090, fallback cloud Qwen4-max)
+
+[Service]
+ExecStart=/home/blzx/.local/bin/node /home/blzx/ai/tools/pi-fallback-router/router.mjs
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

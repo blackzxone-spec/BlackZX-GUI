@@ -31,10 +31,10 @@ hl.bind("SUPER + N", hl.dsp.global("shell:ward"))
 hl.bind("SUPER + P", hl.dsp.global("shell:pact"))
 hl.bind("SUPER + A", hl.dsp.global("shell:quick")) -- быстрые настройки glyph
 hl.bind("SUPER + SHIFT + W", hl.dsp.global("shell:wall")) -- обои glyph
-hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("~/.local/bin/folio")) -- файловый менеджер Folio
+hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("thunar")) -- файловый менеджер (Thunar; Folio удалён 2026-12-28)
 hl.bind(vars.kbSession, hl.dsp.global("shell:power")) -- CTRL+ALT+Delete — power-меню шелла (glyph)
--- SUPER + Esc — прямой выключатель системы без меню (раньше здесь было shell:power; теперь Ctrl+Alt+Del открывает меню)
-hl.bind("SUPER + Escape", hl.dsp.exec_cmd("systemctl poweroff"))
+-- SUPER + Esc — плавная остановка приложений (stop-apps: ИИ-сервисы + окна); раньше здесь был прямой systemctl poweroff; полное выключение — off / /off; power-меню — Ctrl+Alt+Del
+hl.bind("SUPER + Escape", hl.dsp.exec_cmd("~/.local/bin/stop-apps"))
 hl.bind(vars.kbLock, hl.dsp.exec_cmd(vars.lockCmd))
 hl.bind(vars.kbRestoreLock, hl.dsp.exec_cmd(vars.lockCmd), { locked = true }) -- лок упал — поднять заново (сессия ещё заблокирована → нужен locked)
 
@@ -151,9 +151,9 @@ hl.bind(vars.kbTodoWs, fn.toggle_special("todo"))
 
 -- Apps
 hl.bind(vars.kbTerminal, hl.dsp.exec_cmd(vars.terminal))
-hl.bind("SUPER + T", hl.dsp.exec_cmd("foot -e /home/blzx/.local/bin/telega"))
+hl.bind("SUPER + ALT + T", hl.dsp.exec_cmd("foot -e /home/blzx/.local/bin/telega"))
 -- Quill (Telegram-клиент): launch-or-focus — single-instance, повторный запуск сам окно не выводит
-hl.bind("SUPER + ALT + T", hl.dsp.exec_cmd("~/.local/bin/quill-app"))
+hl.bind("SUPER + T", hl.dsp.exec_cmd("~/.local/bin/quill-app"))
 hl.bind(vars.kbBrowser, hl.dsp.exec_cmd(vars.browser))
 hl.bind(vars.kbEditor, function() if vars.apps.editor then hl.exec_cmd(vars.apps.editor) end end)
 hl.bind(vars.kbFileExplorer, hl.dsp.exec_cmd(vars.fileExplorer))
@@ -168,6 +168,7 @@ hl.bind("SUPER + B", hl.dsp.exec_cmd("~/.local/bin/basalt-stats-open")) -- Basal
 -- Utilities
 hl.bind("Print", hl.dsp.exec_cmd("mkdir -p ~/Изображения/Screenshots && grim -g \"$(slurp)\" - | tee ~/Изображения/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png | wl-copy"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("mkdir -p ~/Изображения/Screenshots && grim -g \"$(slurp)\" - | tee ~/Изображения/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png | wl-copy"))
+hl.bind("SUPER + S", hl.dsp.exec_cmd("~/.local/bin/screenshot-monitor")) -- весь монитор под курсором (без slurp/области): grim -o <монитор> -> файл + wl-copy
 hl.bind("SUPER + ALT + R", fn.record(false, true))
 hl.bind("CTRL + ALT + R", fn.record(false, false))
 hl.bind("SUPER + SHIFT + ALT + R", fn.record(true, false))

@@ -1,28 +1,335 @@
 #!/usr/bin/env bash
-# stop-ai — корректная остановка ИИ-контура (порядок обратный start-ai), освобождение RAM.
+# stop-ai — остановка ИИ-контура и гарантированная выгрузка Basalt из VRAM и ОЗУ.
+# Каскад: systemd stop + HTTP /v1/unload (graceful) -> SIGTERM -> ожидание -> SIGKILL
+# только для процессов Basalt/serve.server/движков моделей. Без sudo; :8090 не поднимает.
+# LLaMA/llama-server/ollama — опциональный блок (no-op, если не запущены/не установлены).
+# Использование: stop-ai | --status | --dry-run | --help
 set -u
+
 SC="systemctl --user"
+LOG="${STOP_AI_LOG:-$HOME/.local/state/stop-ai.log}"
+BASALT_PORTS=(8080 8090 8095)
+UNITS=(tg-poll.service zeroclaw.service letta.service letta-embed.service basalt.service pi-fallback-router.service ai-gateway.service basalt-mcp-bridge.service basalt-mcp-tunnel.service)
+LLAMA_UNITS=(ollama.service llama-server.service llama.service)
+LLAMA_BIN="$HOME/ai/obsidian-rag/ollama/lib/ollama/llama-server"
+TERM_WAIT=15
+LLAMA_WAIT=5
 
-echo "== stop-ai =="
-echo "RAM до:"; free -h | awk '/Mem:/{print "  used: "$3"  available: "$7}'
+usage() {
+  cat <<EOF
+stop-ai — остановка ИИ-контура и гарантированная выгрузка Basalt (VRAM+ОЗУ).
+  stop-ai            каскад: systemd stop + HTTP /v1/unload -> SIGTERM -> ожидание -> SIGKILL
+  stop-ai --status   показать состояние (порты 8080/8090/8095, процессы, VRAM/RAM), ничего не менять
+  stop-ai --dry-run  показать план остановки без действий
+  stop-ai --help     эта справка
+Лог: $LOG; без sudo; :8090 не поднимает.
+EOF
+}
 
-# tg-poll/zeroclaw — лёгкие, сначала они; затем letta, embed и тяжёлый basalt
-$SC stop tg-poll.service zeroclaw.service letta.service letta-embed.service basalt.service 2>/dev/null
-# tg-poll (Restart=always) может оставаться в failed после stop — сбрасываем в чистый inactive
-$SC reset-failed basalt.service letta.service letta-embed.service zeroclaw.service tg-poll.service 2>/dev/null
-
-# ждём, пока все 5 юнитов действительно станут inactive (basalt-движок освобождает ~30GB не мгновенно)
-for i in $(seq 1 60); do
-  left=$($SC is-active basalt.service letta.service letta-embed.service zeroclaw.service tg-poll.service 2>/dev/null | grep -cvE '^(inactive|failed)$')
-  (( left == 0 )) && break
-  sleep 0.5
+MODE="stop"
+for arg in "$@"; do
+  case "$arg" in
+    --status) MODE="status" ;;
+    --dry-run|-n) MODE="dry-run" ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "stop-ai: неизвестный аргумент: $arg" >&2; exit 2 ;;
+  esac
 done
 
-echo
-echo "== RAM после =="
-free -h | head -2
-if (( left == 0 )); then
-  echo "  [ok] все 5 сервисов остановлены, RAM освобождена"
-else
-  echo "  [warn] ещё активны: $left юнит(ов)" >&2
+mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
+log() { printf '%s\n' "$*" | tee -a "$LOG"; }
+
+proc_args() { tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null; }
+port_busy() { ss -ltnH "sport = :$1" 2>/dev/null | grep -q .; }
+port_info() { ss -ltnpH "sport = :$1" 2>/dev/null | head -1; }
+ram_info() { free -h | awk '/^Mem:/{print "used "$3" / total "$2" / avail "$7}'; }
+vram_info() {
+  local v=""
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    v=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits -i 0 2>/dev/null \
+        | head -1 | awk -F', *' '{printf "%s MiB / %s MiB", $1, $2}')
+  fi
+  printf '%s' "${v:-n/a}"
+}
+
+# PID только своих процессов: движок basalt (exe basename basalt) и python -m serve.server.
+pids_basalt() {
+  local d pid uid exe base i
+  local -a argv
+  for d in /proc/[0-9]*; do
+    pid=${d#/proc/}
+    [[ "$pid" == "$$" || "$pid" == "$PPID" ]] && continue
+    [ -r "$d/cmdline" ] || continue
+    uid=$(awk '/^Uid:/{print $2; exit}' "$d/status" 2>/dev/null)
+    [ "${uid:-}" = "$EUID" ] || continue
+    mapfile -d '' -t argv < "$d/cmdline" 2>/dev/null || continue
+    (( ${#argv[@]} > 0 )) || continue
+    exe=$(readlink "$d/exe" 2>/dev/null || true)
+    base=${exe##*/}; base=${base% (deleted)}
+    if [[ "$base" == "basalt" || "${argv[0]##*/}" == "basalt" ]]; then
+      printf '%s\n' "$pid"; continue
+    fi
+    if [[ "$base" == python* || "${argv[0]##*/}" == python* ]]; then
+      for ((i = 1; i < ${#argv[@]}; i++)); do
+        if [[ "${argv[$i]}" == "serve.server" && "${argv[$((i-1))]}" == "-m" ]]; then
+          printf '%s\n' "$pid"; break
+        fi
+      done
+    fi
+  done
+}
+
+# Опциональный блок: свои процессы llama-server / ollama.
+pids_llama() {
+  local d pid uid exe base
+  local -a argv
+  for d in /proc/[0-9]*; do
+    pid=${d#/proc/}
+    [ -r "$d/cmdline" ] || continue
+    uid=$(awk '/^Uid:/{print $2; exit}' "$d/status" 2>/dev/null)
+    [ "${uid:-}" = "$EUID" ] || continue
+    mapfile -d '' -t argv < "$d/cmdline" 2>/dev/null || continue
+    (( ${#argv[@]} > 0 )) || continue
+    exe=$(readlink "$d/exe" 2>/dev/null || true)
+    base=${exe##*/}; base=${base% (deleted)}
+    case "$base:${argv[0]##*/}" in
+      llama-server:*|ollama:*|*:llama-server|*:ollama) printf '%s\n' "$pid" ;;
+    esac
+  done
+}
+
+llama_user_units() {
+  local uf u
+  uf=$($SC list-unit-files --no-legend 2>/dev/null | awk '{print $1}' || true)
+  for u in "${LLAMA_UNITS[@]}"; do
+    grep -qx "$u" <<< "$uf" && printf '%s\n' "$u"
+  done
+}
+
+show_state() {
+  local u st p pids lp lub bins
+  log "  RAM:   $(ram_info)"
+  log "  VRAM:  $(vram_info)"
+  for u in "${UNITS[@]}"; do
+    st=$($SC is-active "$u" 2>/dev/null || true)
+    log "  юнит $(printf '%-22s' "$u") ${st:-unknown}"
+  done
+  pids=$(pids_basalt)
+  if [ -n "$pids" ]; then
+    log "  Basalt процессы:"
+    while IFS= read -r p; do
+      [ -n "$p" ] || continue
+      log "    PID $p: $(proc_args "$p" | cut -c1-160)"
+    done <<< "$pids"
+  else
+    log "  Basalt процессы: нет"
+  fi
+  for p in "${BASALT_PORTS[@]}"; do
+    if port_busy "$p"; then
+      log "  порт :$p — ЗАНЯТ: $(port_info "$p" | cut -c1-160)"
+    else
+      log "  порт :$p — свободен"
+    fi
+  done
+  lp=$(pids_llama)
+  lub=$(llama_user_units | tr '\n' ' ')
+  if [ -n "$lp" ]; then
+    log "  LLaMA/Ollama процессы:"
+    while IFS= read -r p; do
+      [ -n "$p" ] || continue
+      log "    PID $p: $(proc_args "$p" | cut -c1-160)"
+    done <<< "$lp"
+  else
+    bins=""
+    command -v ollama >/dev/null 2>&1 && bins+=" ollama=$(command -v ollama)"
+    command -v llama-server >/dev/null 2>&1 && bins+=" llama-server=$(command -v llama-server)"
+    [ -x "$LLAMA_BIN" ] && bins+=" llama-server=$LLAMA_BIN"
+    if [ -n "$lub" ]; then
+      log "  LLaMA/Ollama: user-юниты: $lub(процессов нет)"
+    elif [ -n "$bins" ]; then
+      log "  LLaMA/Ollama: процессы не запущены; бинарники:${bins} (блок no-op)"
+    else
+      log "  LLaMA/Ollama: не установлены/не найдены (опциональный блок no-op)"
+    fi
+  fi
+}
+
+stop_units() {
+  local i left=99
+  log "-- systemd --user юниты (graceful stop) --"
+  $SC stop "${UNITS[@]}" 2>/dev/null || true
+  # tg-poll (Restart=always) может оставаться в failed после stop — сбрасываем в чистый inactive
+  $SC reset-failed "${UNITS[@]}" 2>/dev/null || true
+  for i in $(seq 1 60); do
+    left=$($SC is-active "${UNITS[@]}" 2>/dev/null | grep -cvE '^(inactive|failed)$' || true)
+    (( left == 0 )) && break
+    sleep 0.5
+  done
+  if (( left == 0 )); then
+    log "  [ok] все юниты inactive/failed"
+  else
+    log "  [warn] ещё активны: $left юнит(ов)"
+  fi
+}
+
+http_unload() {
+  local p resp had_basalt=0
+  log "-- graceful HTTP /v1/unload --"
+  [ -n "$(pids_basalt)" ] && had_basalt=1
+  for p in "${BASALT_PORTS[@]}"; do
+    if ! port_busy "$p"; then
+      log "  [:$p] свободен"
+      continue
+    fi
+    if (( had_basalt == 0 )); then
+      log "  [:$p] занят, но процессов Basalt нет — /v1/unload не вызываю"
+      continue
+    fi
+    resp=$(curl -sS --max-time 5 -X POST -H 'Content-Type: application/json' -d '{}' \
+           "http://127.0.0.1:$p/v1/unload" 2>&1 || true)
+    log "  [:$p] ${resp:0:200}"
+  done
+}
+
+stop_basalt() {
+  local pids i
+  log "-- Basalt: SIGTERM -> ожидание ${TERM_WAIT}s -> SIGKILL --"
+  pids=$(pids_basalt)
+  if [ -z "$pids" ]; then
+    log "  [skip] процессов Basalt нет"
+    return 0
+  fi
+  log "  [TERM] PID: $(echo "$pids" | tr '\n' ' ')"
+  echo "$pids" | xargs -r kill -TERM 2>/dev/null || true
+  for i in $(seq 1 $((TERM_WAIT * 4))); do
+    [ -z "$(pids_basalt)" ] && break
+    sleep 0.25
+  done
+  pids=$(pids_basalt)
+  if [ -z "$pids" ]; then
+    log "  [ok] завершились по SIGTERM"
+    return 0
+  fi
+  log "  [KILL] остались после TERM: PID $(echo "$pids" | tr '\n' ' ')"
+  echo "$pids" | xargs -r kill -KILL 2>/dev/null || true
+  for i in $(seq 1 20); do
+    [ -z "$(pids_basalt)" ] && break
+    sleep 0.25
+  done
+  pids=$(pids_basalt)
+  if [ -n "$pids" ]; then
+    log "  [WARN] не удалось убить: PID $(echo "$pids" | tr '\n' ' ')"
+    return 1
+  fi
+  log "  [ok] завершились по SIGKILL"
+}
+
+stop_llama_optional() {
+  local us pids i
+  log "-- опциональный блок LLaMA/llama-server/ollama --"
+  us=$(llama_user_units | tr '\n' ' ')
+  if [ -n "$us" ]; then
+    log "  [stop] user-юниты: $us"
+    # shellcheck disable=SC2086
+    $SC stop $us 2>/dev/null || true
+  fi
+  pids=$(pids_llama)
+  if [ -z "$pids" ]; then
+    log "  [skip] процессы LLaMA/Ollama не запущены (no-op)"
+    return 0
+  fi
+  log "  [TERM] PID: $(echo "$pids" | tr '\n' ' ')"
+  echo "$pids" | xargs -r kill -TERM 2>/dev/null || true
+  for i in $(seq 1 $((LLAMA_WAIT * 4))); do
+    [ -z "$(pids_llama)" ] && break
+    sleep 0.25
+  done
+  pids=$(pids_llama)
+  if [ -n "$pids" ]; then
+    log "  [KILL] остались после TERM: PID $(echo "$pids" | tr '\n' ' ')"
+    echo "$pids" | xargs -r kill -KILL 2>/dev/null || true
+    sleep 1
+    pids=$(pids_llama)
+  fi
+  if [ -z "$pids" ]; then
+    log "  [ok] LLaMA/Ollama остановлены"
+  else
+    log "  [WARN] остались LLaMA/Ollama PID: $(echo "$pids" | tr '\n' ' ')"
+  fi
+}
+
+verify_release() {
+  local rc=0 p pids info
+  log "-- проверка освобождения --"
+  for p in "${BASALT_PORTS[@]}"; do
+    if port_busy "$p"; then
+      info=$(port_info "$p" | cut -c1-160)
+      log "  [WARN] порт :$p занят: ${info:-ss не показал владельца}"
+      rc=1
+    else
+      log "  [ok] порт :$p свободен"
+    fi
+  done
+  pids=$(pids_basalt)
+  if [ -n "$pids" ]; then
+    log "  [WARN] остаточные процессы Basalt: $(echo "$pids" | tr '\n' ' ')"
+    rc=1
+  else
+    log "  [ok] остаточных процессов Basalt нет"
+  fi
+  log "  VRAM: $(vram_info)"
+  log "  RAM:  $(ram_info)"
+  if (( rc == 0 )); then
+    log "  [ok] Basalt выгружен в ноль (VRAM/RAM освобождены, порты 8080/8090/8095 свободны)"
+  else
+    log "  [WARN] освобождение неполное — проверьте вывод выше (лог: $LOG)"
+  fi
+  return $rc
+}
+
+if [ "$MODE" = "status" ]; then
+  log "== stop-ai --status ($(date '+%F %T')) =="
+  show_state
+  log "  (режим --status: ничего не останавливается; боевой запуск: stop-ai)"
+  exit 0
 fi
+
+if [ "$MODE" = "dry-run" ]; then
+  log "== stop-ai --dry-run ($(date '+%F %T')) =="
+  show_state
+  log "-- план (ничего не выполняется) --"
+  log "  1) systemctl --user stop ${UNITS[*]}"
+  for p in "${BASALT_PORTS[@]}"; do
+    if port_busy "$p"; then
+      log "  2) graceful: POST http://127.0.0.1:$p/v1/unload (только при наличии процессов Basalt)"
+    fi
+  done
+  pids=$(pids_basalt)
+  if [ -n "$pids" ]; then
+    log "  3) SIGTERM процессам Basalt: $(echo "$pids" | tr '\n' ' ') -> ожидание ${TERM_WAIT}s"
+    log "  4) SIGKILL остаткам (если будут)"
+  else
+    log "  3) процессов Basalt нет — SIGTERM/SIGKILL не потребуются"
+  fi
+  lp=$(pids_llama)
+  if [ -n "$lp" ]; then
+    log "  5) LLaMA/Ollama: TERM/KILL PID $(echo "$lp" | tr '\n' ' ')"
+  else
+    log "  5) LLaMA/Ollama: опциональный блок — no-op (процессов нет)"
+  fi
+  log "  6) проверка освобождения: порты ${BASALT_PORTS[*]}, остаточные процессы Basalt, VRAM/RAM -> $LOG"
+  exit 0
+fi
+
+log "== stop-ai ($(date '+%F %T')) =="
+log "RAM до:  $(ram_info)"
+log "VRAM до: $(vram_info)"
+stop_units
+http_unload
+stop_basalt
+stop_llama_optional
+log
+verify_release
+rc=$?
+log "== stop-ai: $([ $rc -eq 0 ] && echo OK || echo WARN) (лог: $LOG) =="
+exit "$rc"

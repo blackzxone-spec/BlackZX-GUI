@@ -25,11 +25,12 @@ hl.config({
     },
 })
 
--- MX Master 3S: плавный профиль «как в Windows» без резкости (имя устройства из `hyprctl devices`)
+-- MX Master 3S: линейный профиль «как в Windows» (имя устройства из `hyprctl devices`)
 -- shortcut: если мышь перестанет определяться — сверить имя через `hyprctl devices | grep -A2 mice`
--- accel_profile: flat = выкл. акселерацию; adaptive = плавный криволинейный профиль
+-- accel_profile: flat = выкл. акселерацию (линейная кривая); adaptive = «плавающая» криволинейная
 hl.device({
-    name          = "logitech-mx-master-3s",
+    name          = "logitech-usb-receiver-mouse",
     sensitivity   = 0.0,
-    accel_profile = "adaptive",
+    accel_profile = "flat",
+    scroll_factor = 0.7,
 })
