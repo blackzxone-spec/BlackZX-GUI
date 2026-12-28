@@ -3,26 +3,36 @@
 # НЕ трогает: сеть (NetworkManager), VPN (verge-mihomo/clash-verge-service), Hyprland, звук (pipewire/wireplumber),
 # Solaar, NineWall+swaybg (защита в clean-boot PROTECT_RE + root-уровень VPN-сервисов). poweroff НЕ вызывается.
 # Использование: panic-clean [--dry-run|-n]   (dry-run — только план: без stop-apps, clean-boot --dry-run)
+# Лог: /tmp/panic-clean.log (маркеры start/done + rc) + notify-send по завершении.
 set -uo pipefail
+PC_LOG=/tmp/panic-clean.log
+pc_log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" >>"$PC_LOG" 2>/dev/null || true; }
+pc_log "start (args: $*)"
 
 # dry-run = план-only (stop-apps пропускается, clean-boot --dry-run)
 dry=0
 for a in "$@"; do
   case "$a" in --dry-run|-n) dry=1 ;; esac
 done
+pc_log "dry=$dry"
 
 # 1) graceful: остановка ИИ-сервисов + плавное закрытие окон (stop-apps; сеть/VPN не трогает, poweroff нет)
 if [ "$dry" -eq 0 ] && command -v stop-apps >/dev/null 2>&1; then
   stop-apps >/dev/null 2>&1 || true
 fi
 
-# 2) жёсткий сброс: небазовые user-юниты + drop_caches=3 (clean-boot; PROTECT_RE щитит NineWall/swaybg/VPN/звук/Solaar)
-if command -v clean-boot >/dev/null 2>&1; then
-  if [ "$dry" -eq 1 ]; then
-    exec clean-boot --dry-run
-  else
-    exec clean-boot --apply
-  fi
+# 2) жёсткий сброс: небазовые user-юниты + drop_caches=3 (clean-boot; PROTECT_RE щитит NineWall/swaybg/VPN/звук/Solaar; tg-poll в BASE_UNIT_RE)
+if ! command -v clean-boot >/dev/null 2>&1; then
+  echo "panic-clean: clean-boot не найден в PATH (~/.local/bin/clean-boot)" >&2
+  pc_log "done rc=127 (clean-boot not found)"
+  exit 127
 fi
-echo "panic-clean: clean-boot не найден в PATH (~/.local/bin/clean-boot)" >&2
-exit 1
+if [ "$dry" -eq 1 ]; then
+  clean-boot --dry-run
+else
+  clean-boot --apply
+fi
+rc=$?
+pc_log "done rc=$rc"
+notify-send "panic-clean" "завершён rc=$rc (dry=$dry); лог: $PC_LOG" 2>/dev/null || true
+exit "$rc"

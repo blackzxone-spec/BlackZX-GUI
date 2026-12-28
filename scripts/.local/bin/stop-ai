@@ -9,7 +9,8 @@ set -u
 SC="systemctl --user"
 LOG="${STOP_AI_LOG:-$HOME/.local/state/stop-ai.log}"
 BASALT_PORTS=(8080 8090 8095)
-UNITS=(tg-poll.service zeroclaw.service letta.service letta-embed.service basalt.service pi-fallback-router.service ai-gateway.service basalt-mcp-bridge.service basalt-mcp-tunnel.service)
+# tg-poll.service НЕ в UNITS: бот должен выживать panic-clean/stop-ai (жёсткое ограничение).
+UNITS=(zeroclaw.service letta.service letta-embed.service basalt.service pi-fallback-router.service ai-gateway.service basalt-mcp-bridge.service basalt-mcp-tunnel.service)
 LLAMA_UNITS=(ollama.service llama-server.service llama.service)
 LLAMA_BIN="$HOME/ai/obsidian-rag/ollama/lib/ollama/llama-server"
 TERM_WAIT=15

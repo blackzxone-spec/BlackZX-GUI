@@ -75,12 +75,13 @@ vram_info() {
   printf '%s' "${v:-n/a}"
 }
 
-# Лишние тяжёлые GUI/фоновые приложения вне автозагрузки Hyprland (argv[0]/comm, регистр не важен).
-KILL_RE='^(brave|brave-browser|chrome_crashpad_handler|chromium|chromium-browser|google-chrome|google-chrome-stable|firefox|firefox-bin|yandex-browser|yandex_browser|microsoft-edge|microsoft-edge-stable|opera|vivaldi|vivaldi-bin|code|code-insiders|codium|zed|zed-editor|idea|pycharm|webstorm|clion|goland|rider|datagrip|android-studio|studio|sublime_text|telegram-desktop|telegram|discord|discord-canary|slack|element|element-desktop|vesktop|whatsapp-desktop|zoom|teams|spotify|vlc|mpv|obs|obsidian|soffice.bin|libreoffice|gimp|krita|blender|inkscape|qbittorrent|transmission-gtk|steam|gamescope|clash-verge|hyprpaper|trash-empty|gpu-screen-recorder|quill|quill-webview)$'
-# Защищённые: Hyprland/хоткеи, ввод, терминалы/шеллы, звук, сеть, dbus, sshd, сеанс, агент pi.
-PROTECT_RE='^(hyprland|hyprland-shade|hypridle|hyprlock|keyd|ydotool|solaar|foot|footclient|fish|sshd|sshd-session|systemd|pi|xwayland|greetd|mako|dbus-daemon|dbus-broker|pipewire|pipewire-pulse|wireplumber|NetworkManager|nm-dispatcher|wpa_supplicant|iwd|gnome-keyring-daemon|xdg-desktop-portal|xdg-desktop-portal-hyprland|xdg-desktop-portal-gtk|gvfsd|at-spi-bus-launcher|at-spi2-registryd|quickshell|glyph|dl-bar-daemon\.py|ninewall-watch|swaybg|verge-mihomo|clash-verge-service)$'
+# Лишние тяжёлые GUI/фоновые приложения вне автозагрузки Hyprland + pi-агент (argv[0]/comm, регистр не важен).
+KILL_RE='^(brave|brave-browser|chrome_crashpad_handler|chromium|chromium-browser|google-chrome|google-chrome-stable|firefox|firefox-bin|yandex-browser|yandex_browser|microsoft-edge|microsoft-edge-stable|opera|vivaldi|vivaldi-bin|code|code-insiders|codium|zed|zed-editor|idea|pycharm|webstorm|clion|goland|rider|datagrip|android-studio|studio|sublime_text|telegram-desktop|telegram|discord|discord-canary|slack|element|element-desktop|vesktop|whatsapp-desktop|zoom|teams|spotify|vlc|mpv|obs|obsidian|soffice.bin|libreoffice|gimp|krita|blender|inkscape|qbittorrent|transmission-gtk|steam|gamescope|clash-verge|hyprpaper|trash-empty|gpu-screen-recorder|quill|quill-webview|pi)$'
+# Защищённые: Hyprland/хоткеи, ввод, терминалы/шеллы, звук, сеть, dbus, sshd, сеанс. (pi/router.mjs — КИЛЛАБЕЛЬНЫ: цель panic-clean.)
+PROTECT_RE='^(hyprland|hyprland-shade|hypridle|hyprlock|keyd|ydotool|solaar|foot|footclient|fish|sshd|sshd-session|systemd|xwayland|greetd|mako|dbus-daemon|dbus-broker|pipewire|pipewire-pulse|wireplumber|NetworkManager|nm-dispatcher|wpa_supplicant|iwd|gnome-keyring-daemon|xdg-desktop-portal|xdg-desktop-portal-hyprland|xdg-desktop-portal-gtk|gvfsd|at-spi-bus-launcher|at-spi2-registryd|quickshell|glyph|dl-bar-daemon\.py|ninewall-watch|swaybg|verge-mihomo|clash-verge-service)$'
 # Базовые systemd --user юниты: сессия, звук, dbus, порталы, keyring, сеть/ssh.
-BASE_UNIT_RE='^(dbus-broker\.service|dbus\.service|dbus-:.*\.service|pipewire\.service|pipewire-pulse\.service|pipewire-media-session\.service|wireplumber.*\.service|xdg-desktop-portal\.service|xdg-desktop-portal-hyprland\.service|xdg-desktop-portal-gtk\.service|xdg-document-portal\.service|xdg-permission-store\.service|gnome-keyring-daemon\.service|gvfs-daemon\.service|gvfs-metadata\.service|dconf\.service|at-spi-dbus-bus\.service|.*wayland.*\.service)$'
+# tg-poll.service — намеренно в BASE (бот-статус должен жить через panic-clean; constraint 2026-12-28).
+BASE_UNIT_RE='^(dbus-broker\.service|dbus\.service|dbus-:.*\.service|pipewire\.service|pipewire-pulse\.service|pipewire-media-session\.service|wireplumber.*\.service|xdg-desktop-portal\.service|xdg-desktop-portal-hyprland\.service|xdg-desktop-portal-gtk\.service|xdg-document-portal\.service|xdg-permission-store\.service|gnome-keyring-daemon\.service|gvfs-daemon\.service|gvfs-metadata\.service|dconf\.service|at-spi-dbus-bus\.service|.*wayland.*\.service|tg-poll\.service)$'
 
 # Предки текущего процесса clean-boot (fish -> foot -> Hyprland) — неприкосновенны.
 ANCESTORS=" "
@@ -91,13 +92,10 @@ while [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
 done
 
 is_protected() { # pid name
-  local pid=$1 name=$2 args
+  local pid=$1 name=$2
   [[ "$pid" == "$$" || "$pid" == "$PPID" ]] && return 0
   [[ "$ANCESTORS" == *" $pid "* ]] && return 0
   [[ "${name,,}" =~ $PROTECT_RE ]] && return 0
-  args=$(proc_args "$pid")
-  [[ "$args" == *pi-coding-agent* ]] && return 0
-  [[ "$args" == *router.mjs* ]] && return 0
   return 1
 }
 
@@ -142,7 +140,8 @@ pids_by_comm() {
 }
 
 show_protected() {
-  log "  Hyprland=[$(pids_by_comm Hyprland)] foot=[$(pids_by_comm foot)] fish=[$(pids_by_comm fish)] sshd=[$(pids_by_comm sshd)] pi=[$(pids_by_comm pi)]"
+  log "  Hyprland=[$(pids_by_comm Hyprland)] foot=[$(pids_by_comm foot)] fish=[$(pids_by_comm fish)] sshd=[$(pids_by_comm sshd)]"
+  log "  tg-poll.service: $($SC is-active tg-poll.service 2>/dev/null || echo '?') (защищён: не в UNITS/KILL_RE/небазовых юнитах)"
   log "  предки clean-boot (защищены):$ANCESTORS"
 }
 

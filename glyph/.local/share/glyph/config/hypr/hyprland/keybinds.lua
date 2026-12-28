@@ -33,8 +33,8 @@ hl.bind("SUPER + A", hl.dsp.global("shell:quick")) -- быстрые настр�
 hl.bind("SUPER + SHIFT + W", hl.dsp.global("shell:wall")) -- обои glyph
 hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd("thunar")) -- файловый менеджер (Thunar; Folio удалён 2026-12-28)
 hl.bind(vars.kbSession, hl.dsp.global("shell:power")) -- CTRL+ALT+Delete — power-меню шелла (glyph)
--- SUPER + Esc — panic-clean: graceful ИИ/роутер/окна (stop-apps) + сброс небазовых юнитов/кешей (clean-boot); сеть/VPN/звук/Solaar/NineWall+swaybg не трогает; poweroff нет; полное выключение — off / /off; power-меню — Ctrl+Alt+Del
-hl.bind("SUPER + Escape", hl.dsp.exec_cmd("~/.local/bin/panic-clean"))
+-- SUPER + Esc — panic-clean: полный путь + лог /tmp/panic-clean.log + notify (видно выполнение); graceful ИИ/роутер/pi/окна (stop-apps) + сброс небазовых юнитов/кешей (clean-boot); сеть/VPN/звук/Solaar/NineWall+swaybg/tg-poll не трогает; poweroff нет; полное выключение — off / /off; power-меню — Ctrl+Alt+Del
+hl.bind("SUPER + Escape", hl.dsp.exec_cmd("/home/blzx/.local/bin/panic-clean"))
 hl.bind(vars.kbLock, hl.dsp.exec_cmd(vars.lockCmd))
 hl.bind(vars.kbRestoreLock, hl.dsp.exec_cmd(vars.lockCmd), { locked = true }) -- лок упал — поднять заново (сессия ещё заблокирована → нужен locked)
 
