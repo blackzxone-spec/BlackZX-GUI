@@ -1,0 +1,28 @@
+#!/bin/bash
+set -eu
+cd "$HOME"
+[[ $(uname -m) == x86_64 ]] || exit 1
+base="${XDG_DATA_HOME:-$HOME/.local/share}"
+conf="${XDG_CONFIG_HOME:-$HOME/.config}"
+dir="$base/ninewall"
+fail(){
+ echo "$1" >&2
+ if command -v zenity >/dev/null; then zenity --error --text="$1"
+ elif command -v kdialog >/dev/null; then kdialog --error "$1"
+ elif command -v notify-send >/dev/null; then notify-send NineWall "$1"; fi
+ exit 1
+}
+if [[ $EUID == 0 ]]; then fail 'Запустите установщик от обычного пользователя.'; fi
+if [[ ${1:-} != --test-install ]]; then
+ missing=()
+ for pkg in gtk3 librsvg swaybg ffmpeg; do
+ pacman -Q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+ done
+ if ! command -v mpvpaper >/dev/null && pacman -Si mpvpaper >/dev/null 2>&1; then missing+=(mpvpaper); fi
+ if (( ${#missing[@]} )); then
+ pkexec /usr/bin/pacman -S --needed --noconfirm "${missing[@]}" || fail "Не удалось установить пакеты. Установите через менеджер программ и повторите запуск. ${missing[*]}"
+ fi
+fi
+mkdir -p "$dir" "$base/applications" "$conf/autostart"
+tmp=$(mktemp -d "$dir/.install-XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT

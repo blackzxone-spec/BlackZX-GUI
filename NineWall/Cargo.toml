@@ -1,0 +1,13 @@
+[package]
+name="ninewall"
+edition="2021"
+version="2.1.0"
+[dependencies]
+libc="0.2"
+serde_json="1"
+[profile.release]
+panic="abort"
+opt-level="z"
+lto=true
+strip=true
+codegen-units=1

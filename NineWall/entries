@@ -1,0 +1,22 @@
+cat > "$base/applications/ninewall.desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=NineWall — Обои
+Comment=Обои рабочих столов Hyprland
+Exec="$dir/ninewall"
+Icon=$dir/icon.svg
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=wallpaper;обои;Hyprland;
+ENTRY
+cat > "$conf/autostart/ninewall.desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=NineWall
+Exec="$dir/ninewall-watch"
+OnlyShowIn=Hyprland;
+Terminal=false
+ENTRY
+if [[ ${1:-} != --test-install ]]; then
+ exec "$dir/ninewall"
+fi
